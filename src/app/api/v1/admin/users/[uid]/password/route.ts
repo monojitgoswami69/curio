@@ -15,8 +15,10 @@ export async function POST(
     }
 
     const { uid } = await params;
-    const body = await req.json();
-    const newPassword = body?.password ? String(body.password) : '';
+    const body = await req.json().catch(() => ({}));
+    // Default to admin123 if no password provided (quick "reset to default").
+    const newPassword =
+      (body?.password && String(body.password).trim()) || 'admin123';
 
     if (newPassword.length < 6) {
       return NextResponse.json(
