@@ -2,13 +2,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { getQueryEmbedding, getEmbeddingColumn } from '@/lib/server/embeddingRouter';
-import { executeHybridRetrieval } from '@/lib/server/hybridRetrieval';
+import { executeHybridRetrieval, ExtraScopeBuilder } from '@/lib/server/hybridRetrieval';
+import { resolveScope, dashboardScopeClause } from '@/lib/server/analyticsScope';
+import { checkRateLimit } from '@/lib/server/rateLimit';
 
 export async function POST(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
     if (!user) {
       return NextResponse.json({ detail: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!checkRateLimit(`search:${user.uid}`, 60, 5 * 60 * 1000).allowed) {
+      return NextResponse.json(
+        { detail: 'Too many searches in a short period. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
     }
 
     const body = await req.json();
@@ -23,11 +32,14 @@ export async function POST(req: NextRequest) {
       top_k = 10,
     } = body;
 
-    if (!queryText) {
+    if (!queryText || typeof queryText !== 'string') {
       return NextResponse.json({ detail: 'Query is required' }, { status: 400 });
     }
+    if (queryText.length > 8000) {
+      return NextResponse.json({ detail: 'Query is too long (max 8000 characters).' }, { status: 400 });
+    }
 
-    const topK = top_k || 10;
+    const topK = Math.min(Math.max(Number(top_k) || 10, 1), 50);
 
     const embCol = getEmbeddingColumn();
     const [queryEmbedding, studentRes] = await Promise.all([
@@ -37,14 +49,37 @@ export async function POST(req: NextRequest) {
       ),
     ]);
 
-    let studentStream = reqStream;
-    let studentSem = reqSem;
-    let studentSection = reqSection;
-    if (studentRes.rowCount && studentRes.rowCount > 0) {
+    // Students are pinned to their enrollment profile — request-supplied
+    // stream/semester/section are ignored so scope cannot be self-overridden.
+    let studentStream: string | undefined;
+    let studentSem: string | undefined;
+    let studentSection: string | undefined;
+    let extraScopeBuilder: ExtraScopeBuilder | undefined;
+    if (user.role === 'student') {
+      if (!studentRes.rowCount) {
+        return NextResponse.json({ detail: 'Student profile not found' }, { status: 404 });
+      }
       const profile = studentRes.rows[0] as any;
-      studentStream = studentStream || profile.stream;
-      studentSem = studentSem || profile.sem;
-      studentSection = studentSection || profile.section;
+      studentStream = profile.stream;
+      studentSem = profile.sem;
+      studentSection = profile.section;
+    } else if (user.scope === 'dashboard' && user.role !== 'admin') {
+      // Hod/faculty retrieval is constrained to their assignments, mirroring
+      // the listing routes — request filters can only narrow within it.
+      studentStream = reqStream;
+      studentSem = reqSem;
+      studentSection = reqSection;
+      const scope = await resolveScope(user);
+      extraScopeBuilder = (nextIdx: number) =>
+        dashboardScopeClause(
+          { stream: 'c.stream', semester: 'c.semester', section: 'c.section', subject: 'c.subject' },
+          scope,
+          nextIdx
+        );
+    } else {
+      studentStream = reqStream;
+      studentSem = reqSem;
+      studentSection = reqSection;
     }
 
     const retrievalResult = await executeHybridRetrieval({
@@ -62,6 +97,7 @@ export async function POST(req: NextRequest) {
       keywordLimit: 15,
       topK,
       embeddingCol: embCol,
+      extraScope: extraScopeBuilder,
     });
 
     const searchResults = retrievalResult.chunks.map((c) => ({

@@ -38,6 +38,7 @@ export async function logStudentQuery({
   semester,
   section,
   topChunkId,
+  gapReason,
 }: {
   userId?: string;
   queryText: string;
@@ -46,20 +47,24 @@ export async function logStudentQuery({
   semester?: string;
   section?: string;
   topChunkId?: string;
+  gapReason?: string;
 }): Promise<string | null> {
   try {
+    // Missing scope dimensions are stored as NULL — 'General' would pollute
+    // role-scoped analytics (every hod/faculty sees 'General' rows).
     const res = await query(
-      `INSERT INTO query_logs (user_id, query_text, subject, stream, semester, section, top_chunk_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO query_logs (user_id, query_text, subject, stream, semester, section, top_chunk_id, gap_reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id;`,
       [
         userId || null,
         queryText,
-        subject || 'General',
-        stream || 'General',
-        semester || 'General',
-        section || 'General',
+        subject || null,
+        stream || null,
+        semester || null,
+        section || null,
         topChunkId || null,
+        gapReason || null,
       ]
     );
     return res.rows[0]?.id || null;

@@ -86,6 +86,30 @@ export async function GET(req: NextRequest) {
       };
     });
 
+    // Weak modules: subjects where the student's recent attempts scored below
+    // 50% — powers the exam page's "Weak Topics Analysis" panel.
+    const weakMap = new Map<string, { subject: string; title: string; attempts: number; lowest: number }>();
+    for (const h of history) {
+      if (h.percentage >= 50) continue;
+      const existing = weakMap.get(h.subject);
+      if (existing) {
+        existing.attempts += 1;
+        existing.lowest = Math.min(existing.lowest, h.percentage);
+        existing.title = `Lowest ${existing.lowest}% across ${existing.attempts} attempt(s)`;
+      } else {
+        weakMap.set(h.subject, {
+          subject: h.subject,
+          title: `Lowest ${h.percentage}% across 1 attempt(s)`,
+          attempts: 1,
+          lowest: h.percentage,
+        });
+      }
+    }
+    const weak_modules = [...weakMap.values()]
+      .sort((a, b) => a.lowest - b.lowest)
+      .slice(0, 5)
+      .map(({ subject, title }) => ({ subject, title }));
+
     return NextResponse.json({
       quiz_history: history,
       active_quizzes: activeQuizzes,
@@ -93,6 +117,7 @@ export async function GET(req: NextRequest) {
       average_percentage: avgScore,
       study_completion: studyCompletion,
       recent_subject: history[0]?.subject || 'None',
+      weak_modules,
     });
   } catch (err: any) {
     return NextResponse.json({ detail: err.message }, { status: 500 });

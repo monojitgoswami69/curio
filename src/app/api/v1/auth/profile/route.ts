@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthUser, verifyPassword, hashPassword } from '@/lib/server/auth';
+import { getAuthUser, verifyPassword, hashPassword, bumpTokenVersion } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { logAudit } from '@/lib/server/audit';
 
@@ -28,6 +28,9 @@ export async function PUT(req: NextRequest) {
       if (!currentPassword) {
         return NextResponse.json({ detail: 'Current password is required to set a new password' }, { status: 400 });
       }
+      if (String(newPassword).length < 8) {
+        return NextResponse.json({ detail: 'New password must be at least 8 characters' }, { status: 400 });
+      }
 
       const table = user.scope === 'student' ? 'student_users' : 'dashboard_users';
       const userRes = await query(`SELECT password_hash FROM ${table} WHERE id = $1;`, [user.uid]);
@@ -46,6 +49,8 @@ export async function PUT(req: NextRequest) {
 
       const newHash = await hashPassword(newPassword);
       await query(`UPDATE ${table} SET password_hash = $1, updated_at = NOW() WHERE id = $2;`, [newHash, user.uid]);
+      // Any stolen session dies with the old password
+      await bumpTokenVersion(user.uid, user.scope === 'dashboard' ? 'dashboard' : 'student');
 
       await logAudit({
         userId: user.uid,

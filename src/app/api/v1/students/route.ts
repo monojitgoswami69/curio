@@ -22,13 +22,19 @@ export async function POST(req: NextRequest) {
     if (missing.length) {
       return NextResponse.json({ detail: `Missing required field(s): ${missing.join(', ')}` }, { status: 400 });
     }
-    // Default password (env-configurable, default 'student123').
+    // Password: explicit or the DEFAULT_STUDENT_PASSWORD env var (no hardcoded default).
     const resolvedPassword =
       (password && String(password).trim()) ||
-      process.env.DEFAULT_STUDENT_PASSWORD ||
-      'student123';
-    if (resolvedPassword.length < 6) {
-      return NextResponse.json({ detail: 'A password (min 6 chars) is required.' }, { status: 400 });
+      process.env.DEFAULT_STUDENT_PASSWORD?.trim() ||
+      '';
+    if (!resolvedPassword) {
+      return NextResponse.json(
+        { detail: 'Provide a password, or set DEFAULT_STUDENT_PASSWORD in .env.local.' },
+        { status: 400 }
+      );
+    }
+    if (resolvedPassword.length < 8) {
+      return NextResponse.json({ detail: 'A password (min 8 chars) is required.' }, { status: 400 });
     }
 
     const cleanEmail = String(email).trim().toLowerCase();

@@ -29,7 +29,10 @@ function getR2Client(): S3Client | null {
       !R2_ACCOUNT_ID ||
       !R2_ACCESS_KEY_ID ||
       !R2_SECRET_ACCESS_KEY ||
-      R2_ACCESS_KEY_ID.includes('dummy')
+      R2_ACCESS_KEY_ID.includes('dummy') ||
+      // .env.example placeholder values copied verbatim must not create a
+      // client that fails at upload time
+      R2_ACCESS_KEY_ID.startsWith('your_')
     ) {
       return null;
     }
@@ -127,16 +130,18 @@ export async function uploadStorageFile({
     }
   }
 
-  // 3. Fallback to local disk if R2 is not configured or fails
+  // 3. Fallback to local disk if R2 is not configured or fails. If THIS also
+  // fails, rethrow — returning a fileKey that exists nowhere would create a
+  // doomed document row the worker can never download.
+  const fs = await import('fs');
+  const path = await import('path');
+  const storageDir = process.env.LOCAL_STORAGE_PATH || path.join(process.cwd(), '.storage');
+  const localPath = path.join(storageDir, fileKey);
   try {
-    const fs = await import('fs');
-    const path = await import('path');
-    const storageDir = process.env.LOCAL_STORAGE_PATH || path.join(process.cwd(), '.storage');
-    const localPath = path.join(storageDir, fileKey);
     fs.mkdirSync(path.dirname(localPath), { recursive: true });
     fs.writeFileSync(localPath, buffer);
   } catch (e: any) {
-    console.warn('Could not write local storage fallback file:', e.message);
+    throw new Error(`Storage upload failed (R2 unavailable and local write failed): ${e.message}`);
   }
 
   return {

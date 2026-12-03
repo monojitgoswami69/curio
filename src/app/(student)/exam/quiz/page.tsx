@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStudentAuth } from '@/context/StudentAuthContext';
 import { api } from '@/lib/client/api';
@@ -19,6 +19,9 @@ export default function QuizTakingPage() {
   const [quizState, setQuizState] = useState<QuizState>('taking');
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [timeTaken, setTimeTaken] = useState(0);
+  // Server-graded outcome — the client never computes scores itself.
+  const [serverResult, setServerResult] = useState<{ score: number; total_questions: number; percentage: number } | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Initial load
   useEffect(() => {
@@ -70,6 +73,12 @@ export default function QuizTakingPage() {
           setSelectedAnswers(data.answers);
         }
         setQuizState('reviewing');
+      } else if (data.quiz_id && data.answers) {
+        // Resuming a persisted in-progress quiz: restore the student's saved
+        // selections, otherwise the first auto-save would wipe them. (A fresh
+        // generate carries no `answers` field, so this only fires on resume.)
+        setSelectedAnswers(data.answers || {});
+        setReviewAnswers(data.review_answers || {});
       }
 
       setTimeRemaining(Math.max(questionsList.length * 60, 900));
@@ -96,38 +105,80 @@ export default function QuizTakingPage() {
   const handleSubmitQuiz = useCallback(async () => {
     if (quizData) {
       try {
-        await api.quiz.submit({
+        // Grading happens server-side against the persisted questions —
+        // the client sends only its selections.
+        const res = await api.quiz.submit({
           quiz_id: quizData.quiz_id,
-          subject: quizData.subject,
-          score,
-          total_questions: totalQuestions,
           answers: selectedAnswers,
-          questions: quizData.questions,
           time_taken: timeTaken,
         });
-      } catch (err) {
+        setServerResult({ score: res.score, total_questions: res.total_questions, percentage: res.percentage });
+        setSubmitError(null);
+        // Drop the pre-submit snapshot so browser-back can't restart a graded quiz
+        sessionStorage.removeItem('currentQuiz');
+      } catch (err: any) {
+        // 409 = already graded (e.g. StrictMode double-fire on timer expiry).
+        // The attempt exists server-side — show its real result instead of a
+        // "Submission Failed" dead-end that can never succeed on retry.
+        if (err?.status === 409 && quizData?.quiz_id) {
+          try {
+            const detail = await api.quiz.get(quizData.quiz_id);
+            if (detail?.status === 'completed') {
+              setServerResult({
+                score: detail.score ?? 0,
+                total_questions: detail.num_questions ?? 0,
+                percentage: detail.percentage ?? 0,
+              });
+              setSubmitError(null);
+              sessionStorage.removeItem('currentQuiz');
+              setQuizState('result_screen');
+              return;
+            }
+          } catch {}
+        }
         console.error('Failed to submit quiz', err);
+        setSubmitError(err.message || 'Failed to submit quiz. Please try again.');
       }
     }
     setQuizState('result_screen');
-  }, [quizData, score, totalQuestions, selectedAnswers, timeTaken]);
+  }, [quizData, selectedAnswers, timeTaken]);
 
-  // Timer logic
+  const handleEnterReview = useCallback(async () => {
+    // Pull the completed quiz (now including correct answers + explanations)
+    // from the server before entering review mode.
+    if (quizData?.quiz_id) {
+      try {
+        const detail = await api.quiz.get(quizData.quiz_id);
+        if (detail?.questions?.length) {
+          setQuizData((prev) => (prev ? { ...prev, questions: detail.questions } : prev));
+        }
+      } catch (err) {
+        console.error('Failed to load quiz review', err);
+      }
+    }
+    setQuizState('reviewing');
+    setCurrentIndex(0);
+  }, [quizData?.quiz_id]);
+
+  // Timer logic — tick only. Auto-submit lives in its own guarded effect
+  // below: calling submit from inside a state updater double-fires under
+  // React StrictMode (two concurrent submits → one 409).
   useEffect(() => {
     if (quizState !== 'taking' || !quizData) return;
     const interval = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 0) {
-          clearInterval(interval);
-          handleSubmitQuiz();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeRemaining((prev) => Math.max(0, prev - 1));
       setTimeTaken((t) => t + 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [quizState, quizData, handleSubmitQuiz]);
+  }, [quizState, quizData]);
+
+  const autoSubmittedRef = useRef(false);
+  useEffect(() => {
+    if (quizState === 'taking' && quizData && timeRemaining === 0 && !autoSubmittedRef.current) {
+      autoSubmittedRef.current = true;
+      handleSubmitQuiz();
+    }
+  }, [timeRemaining, quizState, quizData, handleSubmitQuiz]);
 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -245,58 +296,83 @@ export default function QuizTakingPage() {
 
   // --- RESULT SCREEN ---
   if (quizState === 'result_screen') {
+    const finalScore = serverResult?.score ?? 0;
+    const finalTotal = serverResult?.total_questions ?? totalQuestions;
+    const finalPct = serverResult?.percentage ?? 0;
+
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center font-body p-4">
         <div className="bg-white rounded-3xl p-10 md:p-12 shadow-xl max-w-lg w-full text-center border border-slate-100">
-          <div
-            className={`w-20 h-20 mx-auto mb-6 rounded-full flex items-center justify-center ${
-              percentage >= 80
-                ? 'bg-green-100'
-                : percentage >= 50
-                ? 'bg-amber-100'
-                : 'bg-red-100'
-            }`}
-          >
-            <span
-              className={`material-symbols-outlined text-4xl ${
-                percentage >= 80
-                  ? 'text-green-600'
-                  : percentage >= 50
-                  ? 'text-amber-600'
-                  : 'text-red-500'
-              }`}
-            >
-              {percentage >= 50 ? 'check_circle' : 'cancel'}
-            </span>
-          </div>
-          <h1 className="text-3xl font-black text-[#2e3440] mb-4">Quiz Completed!</h1>
-          <p className="text-lg text-[#4c566a] mb-6">
-            You scored <span className="font-black text-[#5e81ac]">{score}</span> out of{' '}
-            <span className="font-black">{totalQuestions}</span> questions
-          </p>
-          <div className="text-5xl font-black text-[#5e81ac] mb-8">
-            {Math.round(percentage)}%
-          </div>
+          {submitError ? (
+            <>
+              <div className="w-20 h-20 mx-auto mb-6 rounded-full flex items-center justify-center bg-red-100">
+                <span className="material-symbols-outlined text-4xl text-red-500">error</span>
+              </div>
+              <h1 className="text-3xl font-black text-[#2e3440] mb-4">Submission Failed</h1>
+              <p className="text-base text-red-600 mb-8">{submitError}</p>
+              <div className="flex flex-col gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={handleSubmitQuiz}
+                  className="px-8 py-4 bg-[#5e81ac] text-white rounded-2xl font-black uppercase tracking-widest hover:bg-[#4c566a] transition-colors shadow-md cursor-pointer"
+                >
+                  Retry Submission
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push('/exam')}
+                  className="px-8 py-4 bg-white border-2 border-slate-200 text-[#4c566a] rounded-2xl font-black uppercase tracking-widest hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Back to Dashboard
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div
+                className={`w-20 h-20 mx-auto mb-6 rounded-full flex items-center justify-center ${
+                  finalPct >= 80
+                    ? 'bg-green-100'
+                    : finalPct >= 50
+                    ? 'bg-amber-100'
+                    : 'bg-red-100'
+                }`}
+              >
+                <span
+                  className={`material-symbols-outlined text-4xl ${
+                    finalPct >= 80 ? 'text-green-600' : finalPct >= 50 ? 'text-amber-600' : 'text-red-500'
+                  }`}
+                >
+                  {finalPct >= 50 ? 'check_circle' : 'cancel'}
+                </span>
+              </div>
+              <h1 className="text-3xl font-black text-[#2e3440] mb-4">Quiz Completed!</h1>
+              <p className="text-lg text-[#4c566a] mb-6">
+                You scored <span className="font-black text-[#5e81ac]">{finalScore}</span> out of{' '}
+                <span className="font-black">{finalTotal}</span> questions
+              </p>
+              <div className="text-5xl font-black text-[#5e81ac] mb-8">
+                {Math.round(finalPct)}%
+              </div>
 
-          <div className="flex flex-col gap-3 mt-6">
-            <button
-              type="button"
-              onClick={() => {
-                setQuizState('reviewing');
-                setCurrentIndex(0);
-              }}
-              className="px-8 py-4 bg-[#5e81ac] text-white rounded-2xl font-black uppercase tracking-widest hover:bg-[#4c566a] transition-colors shadow-md cursor-pointer"
-            >
-              Review Answers
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push('/exam')}
-              className="px-8 py-4 bg-white border-2 border-slate-200 text-[#4c566a] rounded-2xl font-black uppercase tracking-widest hover:bg-slate-50 transition-colors cursor-pointer"
-            >
-              Back to Dashboard
-            </button>
-          </div>
+              <div className="flex flex-col gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={handleEnterReview}
+                  className="px-8 py-4 bg-[#5e81ac] text-white rounded-2xl font-black uppercase tracking-widest hover:bg-[#4c566a] transition-colors shadow-md cursor-pointer"
+                >
+                  Review Answers
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push('/exam')}
+                  className="px-8 py-4 bg-white border-2 border-slate-200 text-[#4c566a] rounded-2xl font-black uppercase tracking-widest hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Back to Dashboard
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     );

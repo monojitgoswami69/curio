@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { STUDENT_COOKIE_NAME, ADMIN_COOKIE_NAME, getCookieOptions } from '@/lib/server/auth';
+import { getAuthUser, STUDENT_COOKIE_NAME, ADMIN_COOKIE_NAME, getCookieOptions, bumpTokenVersion } from '@/lib/server/auth';
 
 export async function POST(req: NextRequest) {
+  // Revoking server-side: bump the user's token_version so every issued JWT
+  // (this device and any other) stops working immediately.
+  try {
+    const user = await getAuthUser(req);
+    if (user) {
+      await bumpTokenVersion(user.uid, user.scope === 'dashboard' ? 'dashboard' : 'student');
+    }
+  } catch {}
+
   const { searchParams } = new URL(req.url);
   const scope = searchParams.get('scope');
 
@@ -19,8 +28,4 @@ export async function POST(req: NextRequest) {
   }
 
   return res;
-}
-
-export async function GET(req: NextRequest) {
-  return POST(req);
 }

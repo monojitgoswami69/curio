@@ -3,7 +3,38 @@
  * Connects to Next.js API route handlers (/api/v1/...) with automatic secure cookie transport.
  */
 
-import { DocumentInfo, QuizResponse, QuizHistoryItem, UserProfile } from '@/types';
+import { DocumentInfo, QuizResponse, QuizHistoryItem, UserProfile, Flashcard, FlashcardSummary } from '@/types';
+
+export interface AssignmentQuestion {
+  id: number;
+  question: string;
+  options: Array<{ label: string; text: string }>;
+  correct_option?: string;
+  explanation?: string;
+}
+export interface AssignmentSummary {
+  id: string;
+  title: string;
+  description?: string | null;
+  subject: string;
+  stream?: string;
+  semester?: string;
+  section?: string;
+  num_questions: number;
+  due_at?: string | null;
+  created_at?: string | null;
+  creator_name?: string;
+  taken?: boolean;
+  my_percentage?: number | null;
+  submission_count?: number;
+  avg_percentage?: number | null;
+  status?: string;
+}
+export interface MasteryData {
+  subjects: Array<{ subject: string; mastery: number; attempts: number; correct_count: number; last_outcome: string | null }>;
+  focus_areas: Array<{ subject: string; mastery: number; attempts: number }>;
+  overall: number | null;
+}
 
 export const API_BASE_URL = '/api/v1';
 
@@ -18,36 +49,17 @@ export class ApiError extends Error {
   }
 }
 
-function getFallbackToken(scope?: 'student' | 'admin'): string | null {
-  if (typeof window === 'undefined') return null;
-  if (scope === 'admin') {
-    return (
-      sessionStorage.getItem('admin_token') ||
-      localStorage.getItem('admin_token')
-    );
-  }
-  return (
-    sessionStorage.getItem('student_token') ||
-    localStorage.getItem('student_token')
-  );
-}
-
+// Auth travels automatically via httpOnly session cookies (same-origin).
 async function request<T = any>(
   endpoint: string,
   options: RequestInit = {},
   scope?: 'student' | 'admin'
 ): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
-  const token = getFallbackToken(scope);
 
   const headers: Record<string, string> = {
     ...((options.headers as Record<string, string>) || {}),
   };
-
-  // Optional fallback token attachment (cookies are sent automatically)
-  if (token && !headers['Authorization']) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
 
   if (options.body && !(options.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
@@ -89,12 +101,6 @@ export const api = {
       request('/auth/profile', { method: 'PUT', body: JSON.stringify(data) }, scope),
     logout: (scope?: 'student' | 'admin') => {
       const q = scope ? `?scope=${scope}` : '';
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem(scope === 'admin' ? 'admin_token' : 'student_token');
-        sessionStorage.removeItem(scope === 'admin' ? 'admin_user_info' : 'student_user_info');
-        localStorage.removeItem(scope === 'admin' ? 'admin_token' : 'student_token');
-        localStorage.removeItem(scope === 'admin' ? 'admin_user_info' : 'student_user_info');
-      }
       return request(`/auth/logout${q}`, { method: 'POST' });
     },
   },
@@ -107,8 +113,13 @@ export const api = {
       request(`/sessions/${sessionId}`, { method: 'DELETE' }),
     update: (sessionId: string, data: { title?: string; is_pinned?: boolean }) =>
       request(`/sessions/${sessionId}`, { method: 'PATCH', body: JSON.stringify(data) }),
-    getMessages: (sessionId: string) =>
-      request(`/sessions/${sessionId}/messages`, { method: 'GET' }),
+    getMessages: (sessionId: string, opts?: { before?: string; limit?: number }) => {
+      const q = new URLSearchParams();
+      if (opts?.before) q.append('before', opts.before);
+      if (opts?.limit) q.append('limit', String(opts.limit));
+      const qs = q.toString();
+      return request(`/sessions/${sessionId}/messages${qs ? `?${qs}` : ''}`, { method: 'GET' });
+    },
   },
 
   quiz: {
@@ -134,11 +145,15 @@ export const api = {
   },
 
   documents: {
-    list: (params: { stream?: string; semester?: string; subject?: string } = {}): Promise<{ documents: DocumentInfo[]; total: number }> => {
+    list: (
+      params: { stream?: string; semester?: string; subject?: string; page?: number; pageSize?: number } = {}
+    ): Promise<{ documents: DocumentInfo[]; total: number; page?: number; pageSize?: number; hasMore?: boolean }> => {
       const q = new URLSearchParams();
       if (params.stream) q.append('stream', params.stream);
       if (params.semester) q.append('semester', params.semester);
       if (params.subject) q.append('subject', params.subject);
+      if (params.page) q.append('page', String(params.page));
+      if (params.pageSize) q.append('pageSize', String(params.pageSize));
       return request(`/documents?${q.toString()}`, { method: 'GET' });
     },
     ingest: (formData: FormData | object) => {
@@ -196,6 +211,116 @@ export const api = {
       document: any;
       preview_url: string;
     }> => request(`/documents/${docId}/chunks/${chunkId}`, { method: 'GET' }),
+    reindex: (docId: string): Promise<{ message: string; document_id: string; status: string }> =>
+      request(`/documents/${docId}/reindex`, { method: 'POST' }, 'admin'),
+    concepts: (docId: string): Promise<{ concepts: Array<{ term: string; definition?: string; page?: number }>; total: number }> =>
+      request(`/documents/${docId}/concepts`, { method: 'GET' }),
+    chunkContext: (
+      docId: string,
+      chunkId: string
+    ): Promise<{
+      focus_chunk_id: string;
+      page: number | null;
+      file_name: string;
+      chunks: Array<{ id: string; chunk_index: number; raw_content: string; page_start: number | null; is_focus: boolean }>;
+    }> => request(`/documents/${docId}/chunks/${chunkId}/context`, { method: 'GET' }),
+  },
+
+  flashcards: {
+    generate: (data: {
+      subject: string;
+      num_cards?: number;
+      document_id?: string;
+      file_name?: string;
+      module?: string;
+    }): Promise<{ generated: number; cards: Flashcard[] }> =>
+      request('/flashcards/generate', { method: 'POST', body: JSON.stringify(data) }),
+    due: (subject?: string, limit = 20): Promise<{ cards: Flashcard[]; due_count: number }> => {
+      const q = new URLSearchParams();
+      if (subject && subject !== 'All Subjects') q.append('subject', subject);
+      q.append('limit', String(limit));
+      return request(`/flashcards/due?${q.toString()}`, { method: 'GET' });
+    },
+    summary: (): Promise<FlashcardSummary> => request('/flashcards/summary', { method: 'GET' }),
+    review: (id: string, quality: number): Promise<any> =>
+      request(`/flashcards/${id}/review`, { method: 'POST', body: JSON.stringify({ quality }) }),
+    fromSelection: (data: { chunk_id: string; selection: string; page?: number }): Promise<{ card: Flashcard; message: string }> =>
+      request('/flashcards/from-selection', { method: 'POST', body: JSON.stringify(data) }),
+  },
+
+  highlights: {
+    list: (documentId?: string): Promise<{ highlights: Array<{ id: string; document_id: string; document_title?: string; page: number | null; text: string; created_at: string | null }> }> => {
+      const q = documentId ? `?document_id=${encodeURIComponent(documentId)}` : '';
+      return request(`/highlights${q}`, { method: 'GET' });
+    },
+    save: (data: { document_id: string; chunk_id?: string; page?: number; text: string }): Promise<{ id: string; message: string }> =>
+      request('/highlights', { method: 'POST', body: JSON.stringify(data) }),
+  },
+
+  feedback: {
+    send: (messageId: string, value: 'up' | 'down'): Promise<any> =>
+      request('/feedback', { method: 'POST', body: JSON.stringify({ message_id: messageId, value }) }),
+  },
+
+  mastery: {
+    get: (): Promise<MasteryData> => request('/mastery', { method: 'GET' }),
+  },
+
+  notifications: {
+    list: (): Promise<{ notifications: Array<{ id: string; type: string; title: string; body?: string; link?: string; read: boolean; created_at: string }>; unread: number }> =>
+      request('/notifications', { method: 'GET' }),
+    markRead: (data: { ids?: string[]; all?: boolean }): Promise<any> =>
+      request('/notifications', { method: 'POST', body: JSON.stringify(data) }),
+  },
+
+  resetLink: {
+    /** Admin: generate a one-time reset link for a user */
+    issue: (uid: string, scope: 'student' | 'dashboard'): Promise<{ reset_path: string; expires_at: string; message: string }> =>
+      request('/auth/reset-link', { method: 'POST', body: JSON.stringify({ uid, scope }) }, 'admin'),
+    /** Public: redeem a reset token */
+    redeem: (token: string, new_password: string): Promise<{ message: string }> =>
+      request('/auth/reset-link', { method: 'POST', body: JSON.stringify({ token, new_password }) }),
+  },
+
+  assignments: {
+    list: (): Promise<{ assignments: AssignmentSummary[] }> => request('/assignments', { method: 'GET' }),
+    generate: (data: {
+      subject: string;
+      stream: string;
+      semester: string;
+      section: string;
+      num_questions?: number;
+      document_id?: string;
+      file_name?: string;
+    }): Promise<{ questions: AssignmentQuestion[]; num_questions: number }> =>
+      request('/assignments/generate', { method: 'POST', body: JSON.stringify(data) }, 'admin'),
+    create: (data: {
+      title: string;
+      description?: string;
+      subject: string;
+      stream: string;
+      semester: string;
+      section: string;
+      questions: AssignmentQuestion[];
+      due_at?: string;
+    }): Promise<{ assignment_id: string; title: string; num_questions: number }> =>
+      request('/assignments', { method: 'POST', body: JSON.stringify(data) }, 'admin'),
+    get: (id: string): Promise<any> => request(`/assignments/${id}`, { method: 'GET' }, 'admin'),
+    submit: (id: string, answers: Record<number, string>): Promise<any> =>
+      request(`/assignments/${id}/submit`, { method: 'POST', body: JSON.stringify({ answers }) }),
+    stats: (id: string): Promise<any> => request(`/assignments/${id}/stats`, { method: 'GET' }, 'admin'),
+    update: (id: string, data: { title?: string; description?: string; due_at?: string | null; status?: 'active' | 'closed' }): Promise<any> =>
+      request(`/assignments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, 'admin'),
+    delete: (id: string): Promise<any> => request(`/assignments/${id}`, { method: 'DELETE' }, 'admin'),
+  },
+
+  adminJobs: {
+    list: (status?: string): Promise<{ jobs: any[]; total: number }> => {
+      const q = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+      return request(`/admin/jobs${q}`, { method: 'GET' }, 'admin');
+    },
+    retryFailed: (): Promise<{ requeued: number; message: string }> =>
+      request('/admin/jobs/retry-failed', { method: 'POST' }, 'admin'),
   },
 
   filters: {

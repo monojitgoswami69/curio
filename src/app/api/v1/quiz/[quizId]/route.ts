@@ -33,17 +33,28 @@ export async function GET(
       const selectedAnswers = typeof q.selected_answers === 'string' ? JSON.parse(q.selected_answers) : (q.selected_answers || {});
       const reviewAnswers = typeof q.review_answers === 'string' ? JSON.parse(q.review_answers) : (q.review_answers || {});
 
+      // Correct answers are only revealed for completed quizzes (review).
+      // In-progress quizzes get sanitized questions so the client can't read
+      // correct_option out of the network response mid-exam.
+      const isCompleted = q.status === 'completed';
+      const publicQuestions = isCompleted
+        ? questionsList || []
+        : (questionsList || []).map((question: any) => {
+            const { correct_option: _co, explanation: _ex, ...rest } = question || {};
+            return rest;
+          });
+
       return NextResponse.json({
         quiz_id: q.quiz_id,
         subject: q.subject,
         num_questions: q.num_questions,
-        questions: questionsList || [],
+        questions: publicQuestions,
         answers: selectedAnswers || {},
         review_answers: reviewAnswers || {},
         status: q.status,
         score: q.score,
         percentage: q.percentage,
-        is_review: q.status === 'completed',
+        is_review: isCompleted,
         created_at: q.created_at,
         completed_at: q.completed_at,
       });
@@ -99,7 +110,13 @@ export async function PATCH(
 
     const { quizId } = await context.params;
     const body = await req.json();
-    const { selected_answers = {}, review_answers = {}, status = 'in_progress' } = body;
+    const { selected_answers = {}, review_answers = {} } = body;
+
+    // Status is server-managed: only /quiz/submit may set 'completed', and
+    // completed quizzes are frozen. Accepting client statuses would let a
+    // student flip their quiz to 'completed' to read the answer key, then
+    // back to 'in_progress' to submit for a perfect score.
+    const requestedStatus = body.status === 'in_progress' ? 'in_progress' : 'available';
 
     await query(
       `UPDATE quizzes
@@ -107,17 +124,22 @@ export async function PATCH(
            review_answers = $2,
            status = $3,
            updated_at = NOW()
-       WHERE id = $4 AND user_id = $5;`,
+       WHERE id = $4 AND user_id = $5 AND status <> 'completed';`,
       [
         JSON.stringify(selected_answers),
         JSON.stringify(review_answers),
-        status,
+        requestedStatus,
         quizId,
         user.uid,
       ]
     );
 
-    return NextResponse.json({ success: true, quiz_id: quizId, status });
+    const updated = await query(
+      `SELECT id, status FROM quizzes WHERE id = $1 AND user_id = $2 LIMIT 1;`,
+      [quizId, user.uid]
+    );
+
+    return NextResponse.json({ success: true, quiz_id: quizId, status: updated.rows[0]?.status ?? 'available' });
   } catch (err: any) {
     return NextResponse.json({ detail: err.message }, { status: 500 });
   }

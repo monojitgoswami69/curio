@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
     const msc = dashboardScopeClause(
       { stream: 'd.stream', semester: 'd.semester', section: 'd.section', subject: 'd.subject' },
       scope,
-      2
+      1
     );
     let mSql = `SELECT d.id, d.title, d.file_name, d.subject,
           COUNT(DISTINCT qc.query_log_id)::int as query_count

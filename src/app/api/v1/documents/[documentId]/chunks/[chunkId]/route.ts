@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { getStoragePreviewUrl } from '@/lib/server/storage';
+import { canAccessDocument } from '@/lib/server/analyticsScope';
 
 /**
  * Returns a single chunk (with rich metadata) for chunk-level citation
@@ -39,19 +40,28 @@ export async function GET(
 
     const row = chunkRes.rows[0] as any;
 
-    // Scope enforcement for students
+    // Scope enforcement for students (fail closed when the profile is gone)
     if (user.scope === 'student' || user.role === 'student') {
       const profileRes = await query(
         'SELECT stream, sem, section FROM student_users WHERE id = $1;',
         [user.uid]
       );
-      if (profileRes.rowCount && profileRes.rowCount > 0) {
-        const p = profileRes.rows[0] as any;
-        const ok = (chunk: string, val: string) =>
-          !val || chunk === 'General' || chunk === val || chunk === null;
-        if (!ok(row.stream, p.stream) || !ok(row.semester, p.sem) || !ok(row.section, p.section)) {
-          return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
-        }
+      if (!profileRes.rowCount) {
+        return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
+      }
+      const p = profileRes.rows[0] as any;
+      const ok = (chunk: string, val: string) =>
+        !val || chunk === 'General' || chunk === val || chunk === null;
+      if (!ok(row.stream, p.stream) || !ok(row.semester, p.sem) || !ok(row.section, p.section)) {
+        return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
+      }
+    }
+
+    // Dashboard role scoping: admins see all; hod/faculty only within their scope
+    if (user.scope === 'dashboard' && user.role !== 'admin') {
+      const allowed = await canAccessDocument(user, documentId);
+      if (!allowed) {
+        return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
       }
     }
 

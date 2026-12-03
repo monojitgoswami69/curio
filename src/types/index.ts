@@ -50,6 +50,27 @@ export interface ChatMessage {
   content: string;
   sources?: CitationSource[];
   created_at?: string;
+  /** Retrieval filters used for this message (runtime only — enables regenerate) */
+  filter?: { document_id?: string; subject?: string; file_name?: string; module?: string };
+}
+
+export interface Flashcard {
+  id: string;
+  subject: string;
+  front: string;
+  back: string;
+  source_page?: number | null;
+  repetitions?: number;
+  interval_days?: number;
+  easiness_factor?: number;
+  due_at?: string | null;
+}
+
+export interface FlashcardSummary {
+  total: number;
+  due_now: number;
+  average_easiness: number;
+  by_subject: Array<{ subject: string; total: number; due: number }>;
 }
 
 export interface DocumentInfo {
@@ -80,8 +101,9 @@ export interface QuizQuestion {
   id: number;
   question: string;
   options: QuizOption[];
-  correct_option: string;
-  explanation: string;
+  // Omitted in sanitized quiz-taking payloads; present in review payloads
+  correct_option?: string;
+  explanation?: string;
 }
 
 export interface QuizResponse {

@@ -31,15 +31,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ detail: 'CSV data is required' }, { status: 400 });
     }
 
-    // Default initial password (env-configurable, default 'student123').
+    // Initial password: explicit or the DEFAULT_STUDENT_PASSWORD env var.
     const resolvedInitialPassword =
       (initial_password && String(initial_password).trim()) ||
-      process.env.DEFAULT_STUDENT_PASSWORD ||
-      'student123';
+      process.env.DEFAULT_STUDENT_PASSWORD?.trim() ||
+      '';
 
-    if (resolvedInitialPassword.length < 6) {
+    if (!resolvedInitialPassword) {
       return NextResponse.json(
-        { detail: 'Initial password (min 6 chars) is required for the enrolled students.' },
+        { detail: 'Provide initial_password, or set DEFAULT_STUDENT_PASSWORD in .env.local.' },
+        { status: 400 }
+      );
+    }
+    if (resolvedInitialPassword.length < 8) {
+      return NextResponse.json(
+        { detail: 'Initial password (min 8 chars) is required for the enrolled students.' },
         { status: 400 }
       );
     }
@@ -95,8 +101,8 @@ export async function POST(req: NextRequest) {
       const rowPassword = String(row.password ?? row.Password ?? '').trim();
       let passwordHash = batchPasswordHash;
       if (rowPassword) {
-        if (rowPassword.length < 6) {
-          errors.push(`${email}: password must be at least 6 characters`);
+        if (rowPassword.length < 8) {
+          errors.push(`${email}: password must be at least 8 characters`);
           skipped++;
           continue;
         }

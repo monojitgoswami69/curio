@@ -14,6 +14,7 @@
 
 import pg from 'pg';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -59,9 +60,15 @@ if (!connectionString) {
   process.exit(1);
 }
 
-// Configurable Admin Seed Parameters
+// Configurable Admin Seed Parameters.
+// Security: there is NO default password. When SEED_ADMIN_PASSWORD is set
+// explicitly, the admin is created/reset with it. When unset, a fresh admin
+// gets a one-time random password (printed once below) and an EXISTING
+// admin's password is never touched.
+const explicitPassword = process.env.SEED_ADMIN_PASSWORD?.trim() || '';
+const generatedPassword = crypto.randomBytes(12).toString('base64url');
+const adminPassword = explicitPassword || generatedPassword;
 const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@sikshasaathi.in').trim().toLowerCase();
-const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'admin123';
 const adminName = process.env.SEED_ADMIN_NAME || 'Siksha Saathi Administrator';
 const orgName = process.env.SEED_ORG_NAME || 'Siksha Saathi College';
 
@@ -87,14 +94,19 @@ async function seed() {
     );
 
     if (existingAdmin.rowCount > 0) {
-      console.log(`   ℹ️ Admin user already exists (ID: ${existingAdmin.rows[0].id}). Updating password...`);
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(adminPassword, salt);
-      await client.query(
-        'UPDATE dashboard_users SET password_hash = $1 WHERE email = $2;',
-        [passwordHash, adminEmail]
-      );
-      console.log(`   ✅ Admin password updated to match SEED_ADMIN_PASSWORD.`);
+      if (explicitPassword) {
+        console.log(`   ℹ️ Admin user already exists (ID: ${existingAdmin.rows[0].id}). Updating password...`);
+        const salt = await bcrypt.genSalt(10);
+        const passwordHash = await bcrypt.hash(adminPassword, salt);
+        await client.query(
+          'UPDATE dashboard_users SET password_hash = $1 WHERE email = $2;',
+          [passwordHash, adminEmail]
+        );
+        console.log(`   ✅ Admin password updated to match SEED_ADMIN_PASSWORD.`);
+      } else {
+        console.log(`   ℹ️ Admin user already exists (ID: ${existingAdmin.rows[0].id}).`);
+        console.log('   🔒 Password left untouched — set SEED_ADMIN_PASSWORD explicitly to reset it.');
+      }
     } else {
       console.log('   🔒 Hashing admin password with bcrypt...');
       const salt = await bcrypt.genSalt(10);
@@ -110,6 +122,12 @@ async function seed() {
       console.log(`      Email: ${adminEmail}`);
       console.log(`      Role: ${insertRes.rows[0].role}`);
       console.log(`      Name: ${insertRes.rows[0].display_name}`);
+      if (!explicitPassword) {
+        console.log('\n   ┌────────────────────────────────────────────────┐');
+        console.log(`   │  ONE-TIME ADMIN PASSWORD: ${adminPassword.padEnd(26)}│`);
+        console.log('   │  Copy it now — it is NOT stored in plaintext.  │');
+        console.log('   └────────────────────────────────────────────────┘');
+      }
     }
 
     // 2. Seed Default Curriculum Structure from departments_curriculum.json

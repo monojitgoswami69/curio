@@ -4,13 +4,29 @@ import { query } from '@/lib/server/db';
 import { getQueryEmbedding, getEmbeddingColumn } from '@/lib/server/embeddingRouter';
 import { streamSocraticChat } from '@/lib/server/llm';
 import { logStudentQuery } from '@/lib/server/audit';
-import { executeHybridRetrieval } from '@/lib/server/hybridRetrieval';
+import { executeHybridRetrieval, ExtraScopeBuilder } from '@/lib/server/hybridRetrieval';
+import { resolveScope, dashboardScopeClause } from '@/lib/server/analyticsScope';
+import { checkRateLimit } from '@/lib/server/rateLimit';
 
 export async function POST(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
     if (!user) {
       return NextResponse.json({ detail: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Cost guard: each chat turn spends an embedding + rerank + Gemini call.
+    if (!checkRateLimit(`chat-daily:${user.uid}`, 300, 24 * 60 * 60 * 1000).allowed) {
+      return NextResponse.json(
+        { detail: 'Daily question budget reached. Please come back tomorrow.' },
+        { status: 429, headers: { 'Retry-After': '3600' } }
+      );
+    }
+    if (!checkRateLimit(`chat:${user.uid}`, 30, 5 * 60 * 1000).allowed) {
+      return NextResponse.json(
+        { detail: 'Too many questions in a short period. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
     }
 
     const body = await req.json();
@@ -31,11 +47,28 @@ export async function POST(req: NextRequest) {
     if (!message || typeof message !== 'string') {
       return NextResponse.json({ detail: 'Message string is required' }, { status: 400 });
     }
+    if (message.length > 8000) {
+      return NextResponse.json({ detail: 'Message is too long (max 8000 characters).' }, { status: 400 });
+    }
 
-    // Role-based scope enforcement: students are pinned to their profile
-    let studentStream = reqStream;
-    let studentSem = reqSem;
-    let studentSection = reqSection;
+    // Session ownership: never write into a session the caller doesn't own.
+    if (session_id) {
+      const owned = await query(
+        'SELECT id FROM chat_sessions WHERE id = $1 AND user_id = $2 LIMIT 1;',
+        [session_id, user.uid]
+      );
+      if (!owned.rowCount) {
+        return NextResponse.json({ detail: 'Chat session not found' }, { status: 404 });
+      }
+    }
+
+    // Role-based scope enforcement: students are pinned to their profile.
+    // Client-supplied stream/semester/section are IGNORED for students so the
+    // enrollment record is the single source of scope truth.
+    let studentStream: string | undefined;
+    let studentSem: string | undefined;
+    let studentSection: string | undefined;
+    let extraScopeBuilder: ExtraScopeBuilder | undefined;
 
     if (user.role === 'student') {
       const studentRes = await query(
@@ -46,13 +79,33 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ detail: 'Student profile not found' }, { status: 404 });
       }
       const profile = studentRes.rows[0] as any;
-      studentStream = studentStream || profile.stream;
-      studentSem = studentSem || profile.sem;
-      studentSection = studentSection || profile.section;
+      studentStream = profile.stream;
+      studentSem = profile.sem;
+      studentSection = profile.section;
+    } else if (user.scope === 'dashboard' && user.role !== 'admin') {
+      // Hod/faculty retrieval is constrained to their assignments, mirroring
+      // the listing routes — request filters can only narrow within it.
+      studentStream = reqStream;
+      studentSem = reqSem;
+      studentSection = reqSection;
+      const scope = await resolveScope(user);
+      extraScopeBuilder = (nextIdx: number) =>
+        dashboardScopeClause(
+          { stream: 'c.stream', semester: 'c.semester', section: 'c.section', subject: 'c.subject' },
+          scope,
+          nextIdx
+        );
+    } else {
+      // Admins may pass explicit scope filters.
+      studentStream = reqStream;
+      studentSem = reqSem;
+      studentSection = reqSection;
     }
 
     const queryEmbedding = await getQueryEmbedding(message);
     const embCol = getEmbeddingColumn();
+    // Clamp client-supplied top_k — it drives LLM context size (token cost).
+    const safeTopK = Math.min(Math.max(Number(top_k) || 10, 1), 20);
 
     // Execute full Hybrid RAG Retrieval Pipeline (Top 25 Vector + Top 15 Keyword -> RRF -> Rerank -> Top 10)
     const retrievalResult = await executeHybridRetrieval({
@@ -69,8 +122,9 @@ export async function POST(req: NextRequest) {
       },
       vectorLimit: 25,
       keywordLimit: 15,
-      topK: top_k || 10,
+      topK: safeTopK,
       embeddingCol: embCol,
+      extraScope: extraScopeBuilder,
     });
 
     const searchResults = retrievalResult.chunks;
@@ -127,19 +181,26 @@ export async function POST(req: NextRequest) {
 
     // Optimization 3: Reranker score gating to prevent hallucinations on out-of-scope questions
     const isOutOfScope = topChunk?.rerank_score != null && topChunk.rerank_score < -3.0;
+    // Content Gap Radar: record WHY the tutor had no grounded answer so
+    // faculty can see exactly what material is missing.
+    const gapReason =
+      searchResults.length === 0 ? 'no_results' : isOutOfScope ? 'low_rerank' : null;
     const finalContextBlock = isOutOfScope
       ? `[NOTICE TO ASSISTANT: The student's question appears outside the course curriculum. The top retrieved chunk had a very low relevance score (${topChunk.rerank_score}). Politely inform the student that this topic is not covered in their syllabus or enrolled course materials, and guide them back to their subjects, rather than guessing or fabricating an answer.]\n\n${contextBlock}`
       : contextBlock;
 
     // Log the query (one row) and capture its id so we can link every cited chunk below.
+    // Missing scope dimensions are stored as NULL (not 'General') so failed
+    // retrievals don't pollute per-stream/per-subject analytics.
     const queryLogId = await logStudentQuery({
       userId: user.uid,
       queryText: message,
-      subject: topChunk?.subject || reqSubject || 'General',
-      stream: topChunk?.stream || studentStream || 'General',
-      semester: topChunk?.semester || studentSem || 'General',
-      section: topChunk?.section || studentSection || 'General',
+      subject: topChunk?.subject || reqSubject || undefined,
+      stream: topChunk?.stream || studentStream || undefined,
+      semester: topChunk?.semester || studentSem || undefined,
+      section: topChunk?.section || studentSection || undefined,
       topChunkId: topChunk?.id,
+      gapReason: gapReason || undefined,
     }).catch(() => null);
 
     // Check if this is the first message of the session (title is 'New Chat' or no messages yet)
@@ -181,12 +242,16 @@ export async function POST(req: NextRequest) {
       async start(controller) {
 
         try {
+          let sseBuffer = '';
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
 
-            const textChunk = decoder.decode(value);
-            const lines = textChunk.split('\n');
+            // Buffer partial SSE lines across network chunk boundaries so a
+            // `data: {...}` event split mid-JSON is never dropped or mangled.
+            sseBuffer += decoder.decode(value, { stream: true });
+            const lines = sseBuffer.split('\n');
+            sseBuffer = lines.pop() || '';
 
             for (const line of lines) {
               if (line.startsWith('data: ')) {
@@ -205,6 +270,10 @@ export async function POST(req: NextRequest) {
                 }
               }
             }
+          }
+          // Flush any trailing buffered line
+          if (sseBuffer.startsWith('data: ')) {
+            controller.enqueue(encoder.encode(`${sseBuffer}\n`));
           }
 
           // ---- Extract strictly the exact cited source(s) used in the answer ----
@@ -288,23 +357,24 @@ export async function POST(req: NextRequest) {
             } catch {}
           }
 
-          // Emit exact sources so client displays only the real answer source(s)
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify({ sources: deduplicatedSources, type: 'metadata' })}\n\n`)
-          );
-
+          // Persist BEFORE emitting final events — a client disconnect aborts
+          // enqueue() and would otherwise skip saving the answer entirely.
+          let assistantMessageId: string | null = null;
           if (session_id && (cleanAssistantResponse || accumulatedResponse.trim())) {
             try {
-              await query(
-                `INSERT INTO chat_messages (session_id, role, content, sources) VALUES ($1, 'assistant', $2, $3);`,
+              const ins = await query(
+                `INSERT INTO chat_messages (session_id, role, content, sources) VALUES ($1, 'assistant', $2, $3) RETURNING id;`,
                 [session_id, cleanAssistantResponse || accumulatedResponse.trim(), JSON.stringify(deduplicatedSources)]
               );
+              assistantMessageId = ins.rows[0]?.id || null;
             } catch (e: any) {
               console.error('Failed to save assistant chat message:', e.message);
             }
           }
 
           // ---- Increment counters for cited materials ----
+          // Missing dimensions are stored as NULL (not 'General') to match the
+          // query_logs convention and keep role-scoped analytics clean.
           if (queryLogId && deduplicatedSources.length > 0) {
             try {
               const values: string[] = [];
@@ -318,10 +388,10 @@ export async function POST(req: NextRequest) {
                   queryLogId,
                   s.chunk_id,
                   s.document_id,
-                  s.subject || 'General',
-                  s.stream || 'General',
-                  s.semester || 'General',
-                  s.section || 'General'
+                  s.subject && s.subject !== 'General' ? s.subject : null,
+                  s.stream && s.stream !== 'General' ? s.stream : null,
+                  s.semester && s.semester !== 'General' ? s.semester : null,
+                  s.section && s.section !== 'General' ? s.section : null
                 );
                 p += 7;
               }
@@ -336,16 +406,28 @@ export async function POST(req: NextRequest) {
             }
           }
 
-          controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
-          controller.close();
+          // Emit exact sources so client displays only the real answer source(s)
+          try {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ sources: deduplicatedSources, type: 'metadata', message_id: assistantMessageId })}\n\n`
+              )
+            );
+          } catch {}
+          try {
+            controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
+            controller.close();
+          } catch {}
         } catch (streamErr: any) {
           console.error('SSE Stream error:', streamErr);
-          controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({ error: streamErr.message || 'Streaming failed' })}\n\n`
-            )
-          );
-          controller.close();
+          try {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ error: streamErr.message || 'Streaming failed' })}\n\n`
+              )
+            );
+            controller.close();
+          } catch {}
         }
       },
     });

@@ -133,3 +133,24 @@
   -webkit-font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
 }
+
+/* ---- PdfReader text layer ---- */
+.pdf-text-layer {
+  opacity: 1;
+  line-height: 1;
+}
+.pdf-text-layer span {
+  position: absolute;
+  color: transparent;
+  cursor: text;
+  transform-origin: 0% 0%;
+  white-space: pre;
+  border-radius: 2px;
+}
+.pdf-text-layer span::selection {
+  background: rgba(59, 130, 246, 0.35);
+}
+.pdf-text-layer span.pdf-hl {
+  background: rgba(253, 224, 71, 0.45);
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.45);
+}

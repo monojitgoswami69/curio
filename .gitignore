@@ -1,12 +1,24 @@
-node_modules
-.next
-.env.local
-optimized-worker/.venv/
-optimized-worker/.env
-optimized-worker/__pycache__/
-optimized-worker/worker/__pycache__/
-embedding-service/.venv
-embedding-service/.env
-embedding-service/app/__pycache__/
+# Node.js / Next.js build output
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
 *.tsbuildinfo
+
+# Local environment files (keep checked-in templates)
+.env*
+**/.env*
+!.env.example
+!**/.env.example
+
+# Python virtual environments and bytecode (.venv may be a symlink)
+.venv
+venv
+__pycache__/
+*.py[cod]
+
+# Local application data
 .storage/
+.DS_Store

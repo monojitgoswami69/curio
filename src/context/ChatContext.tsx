@@ -7,6 +7,8 @@ import { useStudentAuth } from './StudentAuthContext';
 
 export interface ChatItem extends ChatSession {
   messages: ChatMessage[];
+  /** True when older messages exist beyond what has been loaded */
+  hasOlder?: boolean;
 }
 
 interface ChatContextValue {
@@ -16,7 +18,14 @@ interface ChatContextValue {
   isInitialLoading: boolean;
   handleNewChat: (title?: string) => Promise<string | null>;
   handleSelectChat: (chatId: string) => void;
-  handleSendMessage: (text: string, contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string }) => Promise<void>;
+  loadOlderMessages: (chatId: string) => Promise<void>;
+  handleSendMessage: (
+    text: string,
+    contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string },
+    historyOverride?: Array<{ role: string; content: string }>
+  ) => Promise<void>;
+  handleRegenerate: () => Promise<void>;
+  exportChat: (chatId: string) => Promise<void>;
   handlePinChat: (chatId: string) => Promise<void>;
   handleDeleteChat: (chatId: string) => Promise<void>;
   initializeChats: () => Promise<void>;
@@ -79,7 +88,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           const msgRes = await api.sessions.getMessages(loadedChats[0].id);
           const msgs = msgRes.messages || [];
           setChats((prev) =>
-            prev.map((c) => (c.id === loadedChats[0].id ? { ...c, messages: msgs } : c))
+            prev.map((c) =>
+              c.id === loadedChats[0].id ? { ...c, messages: msgs, hasOlder: Boolean(msgRes.has_more) } : c
+            )
           );
         } catch {}
       } else {
@@ -119,13 +130,39 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         const msgRes = await api.sessions.getMessages(chatId);
         const msgs = msgRes.messages || [];
         setChats((prev) =>
-          prev.map((c) => (c.id === chatId ? { ...c, messages: msgs } : c))
+          prev.map((c) =>
+            c.id === chatId ? { ...c, messages: msgs, hasOlder: Boolean(msgRes.has_more) } : c
+          )
         );
       } catch (err) {
         console.error('Failed to fetch messages:', err);
       }
     }
   };
+
+  /** Fetch one older page of messages for the given chat (cursor = oldest loaded). */
+  const loadOlderMessages = useCallback(async (chatId: string) => {
+    const chat = chats.find((c) => c.id === chatId);
+    if (!chat || chat.messages.length === 0 || !chat.hasOlder) return;
+    const oldest = chat.messages[0]?.created_at;
+    try {
+      const msgRes = await api.sessions.getMessages(chatId, { before: oldest, limit: 50 });
+      const older = (msgRes.messages || []).filter((m: any) => !chat.messages.some((x) => x.id === m.id));
+      setChats((prev) =>
+        prev.map((c) =>
+          c.id === chatId
+            ? {
+                ...c,
+                messages: [...older, ...c.messages],
+                hasOlder: Boolean(msgRes.has_more),
+              }
+            : c
+        )
+      );
+    } catch (err) {
+      console.error('Failed to load earlier messages:', err);
+    }
+  }, [chats]);
 
   const handleNewChat = async (title = 'New Chat'): Promise<string | null> => {
     try {
@@ -149,6 +186,55 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
   };
+
+  const exportChat = useCallback(
+    async (chatId: string) => {
+      const chat = chats.find((c) => c.id === chatId);
+      if (!chat) return;
+      let messages: ChatMessage[] = chat.messages;
+      if (messages.length === 0) {
+        try {
+          const res = await api.sessions.getMessages(chatId);
+          messages = res.messages || [];
+        } catch {
+          return;
+        }
+      }
+      if (messages.length === 0) return;
+      const lines: string[] = [
+        `# ${chat.title || 'Siksha Saathi Chat'}`,
+        '',
+        `_Exported from Siksha Saathi on ${new Date().toLocaleString()}_`,
+        '',
+      ];
+      for (const m of messages) {
+        if (m.role === 'user') {
+          lines.push(`## You`, '', m.content, '');
+        } else {
+          lines.push(`## Siksha Saathi`, '', m.content, '');
+          if (m.sources && m.sources.length > 0) {
+            lines.push('**Sources:**');
+            for (const s of m.sources) {
+              lines.push(`- ${s.title || s.file_name || 'Document'}${s.page ? ` (p. ${s.page})` : ''}`);
+            }
+            lines.push('');
+          }
+        }
+        lines.push('---', '');
+      }
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safeName = (chat.title || 'chat').replace(/[^a-zA-Z0-9-_ ]/g, '').trim().slice(0, 60) || 'chat';
+      a.download = `${safeName}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    },
+    [chats]
+  );
 
   const handlePinChat = async (chatId: string) => {
     const chat = chats.find((c) => c.id === chatId);
@@ -192,7 +278,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const handleSendMessage = async (
     text: string,
-    contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string }
+    contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string },
+    historyOverride?: Array<{ role: string; content: string }>
   ) => {
     if (!text.trim() || isStreaming) return;
 
@@ -206,6 +293,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       role: 'user',
       content: text,
       created_at: new Date().toISOString(),
+      filter: contextFilter,
     };
 
     // Add user message to UI immediately
@@ -232,18 +320,19 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const activeChat = chats.find((c) => c.id === targetChatId);
-      const history = (activeChat?.messages || []).map((m) => ({
+      // historyOverride is used by regenerate — the caller provides the exact
+      // pre-message history so the stale closure can't leak the old reply.
+      const historySource = historyOverride ?? activeChat?.messages ?? [];
+      const history = historySource.map((m) => ({
         role: m.role,
         content: m.content,
       }));
 
-      const token = typeof window !== 'undefined' ? sessionStorage.getItem('student_token') || localStorage.getItem('student_token') : null;
       const response = await fetch('/api/v1/query/stream', {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           message: text,
@@ -260,7 +349,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (!response.ok) {
-        throw new Error(`Streaming failed: ${response.statusText}`);
+        // Surface the server's friendly detail (rate limits, auth, etc.)
+        let detail = `Streaming failed (${response.status})`;
+        try {
+          const errData = await response.json();
+          if (errData?.detail) detail = errData.detail;
+        } catch {}
+        throw new Error(detail);
       }
 
       const reader = response.body?.getReader();
@@ -269,6 +364,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const decoder = new TextDecoder();
       let accumulated = '';
       let streamSources: CitationSource[] = [];
+      let streamErrorMsg: string | null = null;
       let buffer = '';
       let streamDone = false;
 
@@ -293,7 +389,21 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             }
             try {
               const parsed = JSON.parse(dataStr);
-              if (parsed.type === 'session_name' && parsed.title) {
+              if (parsed.error) {
+                // Mid-stream server failure — show it instead of a blank bubble
+                streamErrorMsg = `⚠️ ${parsed.error}`;
+                setChats((prev) =>
+                  prev.map((c) => {
+                    if (c.id !== targetChatId) return c;
+                    const msgs = [...c.messages];
+                    const lastIdx = msgs.length - 1;
+                    if (lastIdx >= 0) {
+                      msgs[lastIdx] = { ...msgs[lastIdx], content: streamErrorMsg! };
+                    }
+                    return { ...c, messages: msgs };
+                  })
+                );
+              } else if (parsed.type === 'session_name' && parsed.title) {
                 const newTitle = parsed.title;
                 const matchId = parsed.session_id || targetChatId;
                 setChats((prev) =>
@@ -314,6 +424,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                     if (lastIdx >= 0) {
                       msgs[lastIdx] = {
                         ...msgs[lastIdx],
+                        id: parsed.message_id || msgs[lastIdx].id,
                         sources: streamSources.length > 0 ? streamSources : undefined,
                       };
                     }
@@ -377,6 +488,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const finalClean = accumulated
         .replace(/<!--\s*SESSION_NAME:.*?(-->|$)/gis, '')
         .trim();
+      const finalContent = streamErrorMsg && !finalClean
+        ? streamErrorMsg
+        : finalClean || accumulated;
       setChats((prev) =>
         prev.map((c) => {
           if (c.id !== targetChatId) return c;
@@ -385,7 +499,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           if (lastIdx >= 0) {
             msgs[lastIdx] = {
               ...msgs[lastIdx],
-              content: finalClean || accumulated,
+              content: finalContent,
               sources: streamSources.length > 0 ? streamSources : undefined,
             };
           }
@@ -413,6 +527,31 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const handleRegenerate = useCallback(async () => {
+    if (isStreaming) return;
+    const chat = chats.find((c) => c.id === currentChatId);
+    if (!chat) return;
+    const msgs = chat.messages;
+    let lastUserIdx = -1;
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'user') {
+        lastUserIdx = i;
+        break;
+      }
+    }
+    if (lastUserIdx === -1) return;
+    const userMsg = msgs[lastUserIdx];
+    const historyBefore = msgs.slice(0, lastUserIdx).map((m) => ({ role: m.role, content: m.content }));
+    // Truncate the UI back to just before the user message — handleSendMessage
+    // re-adds it and streams a fresh answer with the original retrieval filter.
+    setChats((prev) =>
+      prev.map((c) =>
+        c.id === currentChatId ? { ...c, messages: c.messages.slice(0, lastUserIdx) } : c
+      )
+    );
+    await handleSendMessage(userMsg.content, userMsg.filter, historyBefore);
+  }, [chats, currentChatId, isStreaming, handleSendMessage]);
+
   return (
     <ChatContext.Provider
       value={{
@@ -423,6 +562,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         handleNewChat,
         handleSelectChat,
         handleSendMessage,
+        handleRegenerate,
+        exportChat,
+        loadOlderMessages,
         handlePinChat,
         handleDeleteChat,
         initializeChats,

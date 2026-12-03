@@ -121,7 +121,7 @@ export default function ManageCurriculumPage() {
     setNewSemester('');
   };
 
-  const save = async () => {
+  const save = async (confirmPrune = false) => {
     if (!selectedStream || !selectedSemester) return;
     setSaving(true);
     try {
@@ -133,9 +133,25 @@ export default function ManageCurriculumPage() {
           semester: selectedSemester,
           subjects: subjects.map((s) => ({ name: s })),
           sections: sections.map((s) => ({ name: s })),
+          ...(confirmPrune ? { confirm_prune: true } : {}),
         }),
       });
       const data = await res.json();
+
+      // Destructive prune (removed subjects) needs explicit confirmation
+      if (res.status === 409 && data.requires_confirm_prune) {
+        setSaving(false);
+        const removedList = (data.removed_subjects || []).join(', ');
+        if (
+          confirm(
+            `Removing subject(s): ${removedList}.\n\nAll documents and chunks tied to them in ${selectedStream.toUpperCase()} Sem ${selectedSemester} will be permanently deleted. Proceed?`
+          )
+        ) {
+          await save(true);
+        }
+        return;
+      }
+
       if (!res.ok) throw new Error(data.detail || 'Save failed');
       showSuccess(
         `Saved ${selectedStream.toUpperCase()} Sem ${selectedSemester}` +
@@ -168,7 +184,7 @@ export default function ManageCurriculumPage() {
           </p>
         </div>
         <button
-          onClick={save}
+          onClick={() => save()}
           disabled={saving || !selectedStream || !selectedSemester}
           className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-40 cursor-pointer"
         >

@@ -176,7 +176,7 @@ export default function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                   value={passwords.newPassword}
                   onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
                   placeholder="New password (leave blank to keep)"
-                  minLength={passwords.newPassword ? 6 : 0}
+                  minLength={passwords.newPassword ? 8 : 0}
                   className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
                 />
               </div>

@@ -12,8 +12,13 @@ export function invalidateFilterCache() {
 export async function GET(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
+    // The catalog (streams/subjects/files) is institution-sensitive — no
+    // anonymous access.
+    if (!user) {
+      return NextResponse.json({ detail: 'Unauthorized' }, { status: 401 });
+    }
     // Cache key: differentiate student (scoped) vs admin (unscoped)
-    const cacheKey = user ? `${user.uid}:${user.role}:${user.scope}` : 'anon';
+    const cacheKey = `${user.uid}:${user.role}:${user.scope}`;
 
     const now = Date.now();
     const cached = filterCache.get(cacheKey);
@@ -178,7 +183,7 @@ export async function GET(req: NextRequest) {
         },
       };
     } else {
-      // Unscoped (Admin / Faculty / Public)
+      // Unscoped (Admin / HOD / Faculty — authenticated dashboard users only)
       const streams = Array.from(
         new Set([
           ...Object.keys(curriculumMap),

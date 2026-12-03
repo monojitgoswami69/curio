@@ -31,6 +31,7 @@ from .storage import download_file
 from .pipeline import extract_document
 from .chunking import chunk_extracted_document
 from .embeddings import embed_texts_via_service, format_vector, get_model_dim, wait_for_service
+from .concepts import extract_concepts
 
 logging.basicConfig(
     level=logging.INFO,
@@ -43,8 +44,65 @@ logger = logging.getLogger("worker")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
+_last_cleanup_day: Optional[str] = None
+
+
+async def cleanup_old_data() -> None:
+    """Daily retention pass: prune raw telemetry past the configured windows.
+
+    query_logs cascade to query_citations. Keeps the analytics tables from
+    growing unbounded on always-on deployments.
+    """
+    global _last_cleanup_day
+    today = time.strftime("%Y-%m-%d")
+    if _last_cleanup_day == today:
+        return
+    _last_cleanup_day = today
+    try:
+        months = int(os.environ.get("LOG_RETENTION_MONTHS", "18"))
+        res = await execute(
+            "DELETE FROM query_logs WHERE created_at < NOW() - ($1 || ' months')::interval;",
+            (str(months),),
+        )
+        audits = await execute(
+            "DELETE FROM audit_logs WHERE created_at < NOW() - ($1 || ' months')::interval;",
+            (str(max(months, 36)),),
+        )
+        logger.info("🧹 Retention pass: pruned %d query_logs, %d audit_logs", res, audits)
+    except Exception as e:
+        logger.warning("Retention pass failed (non-fatal): %s", e)
+
+
+async def fail_stale_exhausted_jobs() -> None:
+    """Mark stale running jobs that already exhausted their attempts as failed.
+
+    Without this, a job that crashes the worker itself (e.g. OOM mid-OCR) is
+    re-claimed every reclaim interval forever — attempts grow unbounded and
+    the queue churns on a poison job.
+    """
+    stale = await query(
+        """
+        UPDATE ingestion_jobs
+        SET status = 'failed', error = 'Job repeatedly crashed the worker and exhausted its attempts', updated_at = NOW()
+        WHERE status = 'running'
+          AND locked_at < NOW() - INTERVAL '15 minutes'
+          AND attempts >= max_attempts
+        RETURNING document_id;
+        """
+    )
+    for row in stale:
+        await execute(
+            "UPDATE documents SET status = 'failed', error_message = 'Ingestion failed repeatedly and was abandoned', processing_progress = 0 WHERE id = %s;",
+            (row["document_id"],),
+        )
+
+
 async def claim_next_job() -> Optional[dict]:
-    """Claim the next pending ingestion job using FOR UPDATE SKIP LOCKED."""
+    """Claim the next pending ingestion job using FOR UPDATE SKIP LOCKED.
+
+    Jobs stuck in 'running' (worker crashed mid-job) past the stale threshold
+    are reclaimed so the queue can never wedge permanently.
+    """
     rows = await query(
         """
         UPDATE ingestion_jobs
@@ -52,6 +110,7 @@ async def claim_next_job() -> Optional[dict]:
         WHERE id IN (
             SELECT id FROM ingestion_jobs
             WHERE status = 'pending'
+               OR (status = 'running' AND locked_at < NOW() - INTERVAL '15 minutes')
             ORDER BY created_at
             LIMIT 1
             FOR UPDATE SKIP LOCKED
@@ -173,48 +232,94 @@ async def process_job(job: dict) -> dict:
         if not chunks:
             raise RuntimeError("Failed to generate chunks.")
 
+        # 3b. Key-concept glossary (best-effort enhancement — never blocks
+        # ingestion; requires GEMINI_API_KEY in the worker environment)
+        try:
+            concepts = await extract_concepts(extraction.full_text, doc["file_name"])
+            if concepts:
+                await execute("DELETE FROM document_concepts WHERE document_id = %s;", (doc_id,))
+                for c in concepts:
+                    await execute(
+                        "INSERT INTO document_concepts (document_id, term, definition, page) VALUES (%s, %s, %s, %s);",
+                        (doc_id, c["term"], c.get("definition"), c.get("page")),
+                    )
+        except Exception as ce:
+            logger.warning("Concept extraction skipped for %s: %s", doc_id[:8], ce)
+
         await set_doc_progress(doc_id, 80)
 
         # 4. Batch embeddings via embedding service (HTTP)
         t_emb = time.perf_counter()
         texts = [c.raw_content for c in chunks]
         embeddings = await embed_texts_via_service(texts, is_query=False)
+        if len(embeddings) != len(texts):
+            raise RuntimeError(
+                f"Embedding service returned {len(embeddings)} vectors for {len(texts)} chunks"
+            )
         timings["embedding_s"] = round(time.perf_counter() - t_emb, 4)
         timings["embeddings_per_sec"] = round(len(texts) / timings["embedding_s"], 1) if timings["embedding_s"] > 0 else 0
 
-        # 5. Batch insert chunks
+        # 5. Replace chunks atomically: DELETE + all INSERTs + status flip in
+        # one transaction, so a failed attempt can never leave partial chunks
+        # searchable for a document that is (or becomes) 'failed'.
         t_db = time.perf_counter()
         dim = get_model_dim()
         batch_size = 100
-        for i in range(0, len(chunks), batch_size):
-            batch_chunks = chunks[i : i + batch_size]
-            batch_embs = embeddings[i : i + batch_size]
+        async with transaction() as cur:
+            await cur.execute(
+                "DELETE FROM document_chunks WHERE document_id = %s;", (doc_id,)
+            )
+            for i in range(0, len(chunks), batch_size):
+                batch_chunks = chunks[i : i + batch_size]
+                batch_embs = embeddings[i : i + batch_size]
 
-            for j, (chunk, emb) in enumerate(zip(batch_chunks, batch_embs)):
-                vec_str = format_vector(emb)
-                clean_text = (chunk.raw_content or "").replace("\x00", "")
-                await execute(
-                    """INSERT INTO document_chunks (
-                        document_id, chunk_index, total_chunks, raw_content,
-                        page_start, page_end, paragraph_id, chunk_type, char_start, char_end,
-                        file_name, title, stream, semester, section, subject, module, embedding_local
-                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::vector(384));""",
-                    (
-                        doc_id, chunk.chunk_index, chunk.total_chunks, clean_text,
-                        chunk.page_start, chunk.page_end, chunk.paragraph_id,
-                        chunk.chunk_type, chunk.char_start, chunk.char_end,
-                        chunk.file_name, chunk.title, chunk.stream, chunk.semester,
-                        chunk.section, chunk.subject, chunk.module, vec_str,
-                    ),
-                )
+                for chunk, emb in zip(batch_chunks, batch_embs):
+                    vec_str = format_vector(emb)
+                    clean_text = (chunk.raw_content or "").replace("\x00", "")
+                    await cur.execute(
+                        """INSERT INTO document_chunks (
+                            document_id, chunk_index, total_chunks, raw_content,
+                            page_start, page_end, paragraph_id, chunk_type, char_start, char_end,
+                            file_name, title, stream, semester, section, subject, module, embedding_local
+                        ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::vector(384));""",
+                        (
+                            doc_id, chunk.chunk_index, chunk.total_chunks, clean_text,
+                            chunk.page_start, chunk.page_end, chunk.paragraph_id,
+                            chunk.chunk_type, chunk.char_start, chunk.char_end,
+                            chunk.file_name, chunk.title, chunk.stream, chunk.semester,
+                            chunk.section, chunk.subject, chunk.module, vec_str,
+                        ),
+                    )
+
+            await cur.execute(
+                "UPDATE documents SET status = 'ready', processing_progress = 100, total_chunks = %s, error_message = NULL WHERE id = %s;",
+                (len(chunks), doc_id),
+            )
 
         timings["db_write_s"] = round(time.perf_counter() - t_db, 4)
 
-        # 6. Complete
-        await execute(
-            "UPDATE documents SET status = 'ready', processing_progress = 100, total_chunks = %s, error_message = NULL WHERE id = %s;",
-            (len(chunks), doc_id),
-        )
+        # 6. Complete + notify scoped students
+        try:
+            await execute(
+                """
+                INSERT INTO notifications (user_id, type, title, body, link)
+                SELECT id, 'document_ready', %s, %s, '/resources'
+                FROM student_users
+                WHERE (stream = %s OR stream = 'General' OR stream IS NULL)
+                  AND (sem = %s OR sem = 'General' OR sem IS NULL)
+                  AND (section = %s OR section = 'General' OR section IS NULL);
+                """,
+                (
+                    f'New material: {doc["title"]}',
+                    f'Indexed with {len(chunks)} searchable chunks',
+                    doc.get("stream") or "General",
+                    doc.get("semester") or "General",
+                    doc.get("section") or "General",
+                ),
+            )
+        except Exception as ne:
+            logger.warning("Document notification failed (non-fatal): %s", ne)
+
         await finish_job(job_id, "done")
 
         await log_audit(
@@ -269,6 +374,8 @@ async def main_loop() -> None:
 
     while True:
         try:
+            await cleanup_old_data()
+            await fail_stale_exhausted_jobs()
             job = await claim_next_job()
             if job:
                 timings = await process_job(job)

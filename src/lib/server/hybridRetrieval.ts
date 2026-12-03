@@ -21,6 +21,16 @@ export interface RetrievalScope {
   documentId?: string;
 }
 
+/**
+ * Raw, AND-able scope fragment builder (e.g. wrapping dashboardScopeClause)
+ * applied on top of `scope` — used to constrain hod/faculty retrieval to
+ * their assignments. Receives the next free $n placeholder index and returns
+ * the fragment plus its parameters in order.
+ */
+export type ExtraScopeBuilder = (
+  nextParamIdx: number
+) => { sql: string; params: any[] };
+
 export interface RetrievalChunk {
   id: string;
   document_id: string;
@@ -242,6 +252,7 @@ export async function executeHybridRetrieval(options: {
   queryText: string;
   queryVector: number[];
   scope?: RetrievalScope;
+  extraScope?: ExtraScopeBuilder;
   vectorLimit?: number;
   keywordLimit?: number;
   topK?: number;
@@ -251,6 +262,7 @@ export async function executeHybridRetrieval(options: {
     queryText,
     queryVector,
     scope = {},
+    extraScope,
     vectorLimit = VECTOR_LIMIT,
     keywordLimit = KEYWORD_LIMIT,
     topK = TOP_K,
@@ -263,7 +275,9 @@ export async function executeHybridRetrieval(options: {
   // 1. Execute Combined Hybrid SQL in PostgreSQL with dedicated CTE limits
   //    (vector: 25, keyword: 15)
   const { where: scopeClause, params: scopeParams } = buildScopeClause(scope, 2);
-  const hybridParams = [vectorStr, cleanQuery, ...scopeParams];
+  // extraScope placeholders continue after $1 (vector) + $2 (query) + scopeParams
+  const extra = extraScope ? extraScope(3 + scopeParams.length) : { sql: '', params: [] as any[] };
+  const hybridParams = [vectorStr, cleanQuery, ...scopeParams, ...extra.params];
 
   const hybridSql = `
     WITH vector_search AS (
@@ -272,18 +286,18 @@ export async function executeHybridRetrieval(options: {
         ROW_NUMBER() OVER (ORDER BY c.${embeddingCol} <=> $1) AS v_rank,
         (1 - (c.${embeddingCol} <=> $1)) AS v_sim
       FROM document_chunks c
-      ${scopeClause}
+      ${scopeClause}${extra.sql} AND c.${embeddingCol} IS NOT NULL
       ORDER BY c.${embeddingCol} <=> $1
       LIMIT ${vectorLimit}
     ),
     text_search AS (
       SELECT
         c.id,
-        ROW_NUMBER() OVER (ORDER BY ts_rank_cd(COALESCE(c.search_vector, to_tsvector('simple', c.raw_content)), plainto_tsquery('simple', $2)) DESC) AS t_rank,
-        ts_rank_cd(COALESCE(c.search_vector, to_tsvector('simple', c.raw_content)), plainto_tsquery('simple', $2)) AS t_score
+        ROW_NUMBER() OVER (ORDER BY ts_rank_cd(to_tsvector('simple', c.raw_content), plainto_tsquery('simple', $2)) DESC) AS t_rank,
+        ts_rank_cd(to_tsvector('simple', c.raw_content), plainto_tsquery('simple', $2)) AS t_score
       FROM document_chunks c
-      ${scopeClause} AND COALESCE(c.search_vector, to_tsvector('simple', c.raw_content)) @@ plainto_tsquery('simple', $2)
-      ORDER BY ts_rank_cd(COALESCE(c.search_vector, to_tsvector('simple', c.raw_content)), plainto_tsquery('simple', $2)) DESC
+      ${scopeClause}${extra.sql} AND to_tsvector('simple', c.raw_content) @@ plainto_tsquery('simple', $2)
+      ORDER BY ts_rank_cd(to_tsvector('simple', c.raw_content), plainto_tsquery('simple', $2)) DESC
       LIMIT ${keywordLimit}
     )
     SELECT
@@ -312,6 +326,7 @@ export async function executeHybridRetrieval(options: {
     // Fallback: vector only
     try {
       const { where: fbScope, params: fbParams } = buildScopeClause(scope, 1);
+      const fbExtra = extraScope ? extraScope(2 + fbParams.length) : { sql: '', params: [] as any[] };
       const fbSql = `
         SELECT
           c.id, c.document_id, c.chunk_index, c.total_chunks, c.raw_content,
@@ -321,11 +336,11 @@ export async function executeHybridRetrieval(options: {
           (1 - (c.${embeddingCol} <=> $1)) AS similarity,
           0 AS text_score
         FROM document_chunks c
-        ${fbScope}
+        ${fbScope}${fbExtra.sql} AND c.${embeddingCol} IS NOT NULL
         ORDER BY c.${embeddingCol} <=> $1
         LIMIT ${vectorLimit};
       `;
-      const fbRes = await dbQuery(fbSql, [vectorStr, ...fbParams]);
+      const fbRes = await dbQuery(fbSql, [vectorStr, ...fbParams, ...fbExtra.params]);
       rows = fbRes.rows || [];
     } catch (fbErr: any) {
       console.error('[HybridRetrieval] Fallback search error:', fbErr.message);

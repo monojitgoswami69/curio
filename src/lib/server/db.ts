@@ -25,7 +25,8 @@ export function getDbPool(): Pool {
     const isLocal = !isNeon;
     const config: PoolConfig = {
       connectionString: connectionString || '',
-      ...(isLocal ? { ssl: false } : {}),
+      // Local docker needs SSL off; Neon (and other cloud PG) requires TLS.
+      ssl: isLocal ? false : { rejectUnauthorized: false },
       max: 5,
       idleTimeoutMillis: 20000,
       connectionTimeoutMillis: 5000,

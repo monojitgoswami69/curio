@@ -1,18 +1,26 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useStudentAuth } from '@/context/StudentAuthContext';
+import { api } from '@/lib/client/api';
 import Link from 'next/link';
 
-export default function LoginPage() {
+function LoginPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated, isLoading, login, loginWithGoogle } = useStudentAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Password reset (admin-issued one-time link)
+  const resetToken = searchParams?.get('reset') || null;
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetPassword2, setResetPassword2] = useState('');
+  const [resetDone, setResetDone] = useState(false);
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
@@ -38,6 +46,28 @@ export default function LoginPage() {
       }
     }
   }, []);
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (resetPassword !== resetPassword2) {
+      setError('Passwords do not match');
+      return;
+    }
+    if (resetPassword.length < 8) {
+      setError('Password must be at least 8 characters');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await api.resetLink.redeem(resetToken!, resetPassword);
+      setResetDone(true);
+    } catch (err: any) {
+      setError(err.message || 'Reset failed — the link may have expired.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,6 +210,60 @@ export default function LoginPage() {
             </div>
           )}
 
+          {resetToken && !resetDone ? (
+            <form onSubmit={handleResetSubmit} className="flex flex-col gap-5">
+              <div className="bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs rounded-xl p-3 text-center">
+                Set a new password for your account. This link is single-use and expires.
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-slate-500 font-medium ml-1">New password</label>
+                <input
+                  type="password"
+                  value={resetPassword}
+                  onChange={(e) => setResetPassword(e.target.value)}
+                  placeholder="min 8 characters"
+                  required
+                  minLength={8}
+                  className="w-full bg-[#f3f6f8] text-sm text-slate-800 px-4 py-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a559e]/20 transition-all font-medium"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-slate-500 font-medium ml-1">Confirm new password</label>
+                <input
+                  type="password"
+                  value={resetPassword2}
+                  onChange={(e) => setResetPassword2(e.target.value)}
+                  required
+                  minLength={8}
+                  className="w-full bg-[#f3f6f8] text-sm text-slate-800 px-4 py-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a559e]/20 transition-all font-medium"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full bg-[#0d47a1] hover:bg-[#1565c0] disabled:bg-slate-300 text-white font-bold text-sm tracking-widest uppercase py-4 rounded-xl transition-colors shadow-lg shadow-blue-900/20 text-center cursor-pointer disabled:cursor-not-allowed"
+              >
+                {submitting ? 'UPDATING…' : 'UPDATE PASSWORD'}
+              </button>
+            </form>
+          ) : resetDone ? (
+            <div className="text-center space-y-4 py-4">
+              <div className="w-14 h-14 mx-auto rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+                <span className="material-symbols-outlined text-3xl text-emerald-600">check_circle</span>
+              </div>
+              <p className="text-sm text-slate-700 font-semibold">Password updated!</p>
+              <p className="text-xs text-slate-500">Sign in with your new password below.</p>
+              <button
+                onClick={() => {
+                  setResetDone(false);
+                  router.replace('/login');
+                }}
+                className="px-5 py-2.5 bg-[#0d47a1] text-white rounded-xl text-sm font-bold hover:bg-[#1565c0] transition-colors cursor-pointer"
+              >
+                Go to sign in
+              </button>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             {/* Email */}
             <div className="flex flex-col gap-1.5">
@@ -269,8 +353,23 @@ export default function LoginPage() {
               Access is restricted to registered students only.
             </div>
           </form>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <div className="w-8 h-8 border-3 border-slate-200 border-t-[#0d47a1] rounded-full animate-spin"></div>
+        </div>
+      }
+    >
+      <LoginPageInner />
+    </React.Suspense>
   );
 }

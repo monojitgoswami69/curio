@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, requireRole } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
+import { canManageDocument, validateUploadTarget } from '@/lib/server/analyticsScope';
 import { deleteStorageFile } from '@/lib/server/storage';
 import { logAudit } from '@/lib/server/audit';
 
@@ -21,7 +22,7 @@ export async function DELETE(
     const { documentId } = await params;
 
     const docRes = await query(
-      'SELECT id, title, file_name, storage_provider, file_key FROM documents WHERE id = $1;',
+      'SELECT id, title, file_name, storage_provider, file_key, uploaded_by, stream FROM documents WHERE id = $1;',
       [documentId]
     );
 
@@ -30,6 +31,10 @@ export async function DELETE(
     }
 
     const doc = docRes.rows[0];
+    const allowed = await canManageDocument(user, { uploaded_by: doc.uploaded_by, stream: doc.stream });
+    if (!allowed) {
+      return NextResponse.json({ detail: 'You can only delete documents you uploaded or manage.' }, { status: 403 });
+    }
     const fileKey = doc.file_key;
     const provider = doc.storage_provider || 'r2';
 
@@ -85,12 +90,32 @@ export async function PATCH(
     const { title, subject, module, stream, semester, section } = body;
 
     const existingRes = await query(
-      'SELECT id, title FROM documents WHERE id = $1;',
+      'SELECT id, title, uploaded_by, stream, semester, section, subject FROM documents WHERE id = $1;',
       [documentId]
     );
 
     if (existingRes.rowCount === 0) {
       return NextResponse.json({ detail: 'Document not found' }, { status: 404 });
+    }
+
+    const existing = existingRes.rows[0];
+
+    const allowed = await canManageDocument(user, { uploaded_by: existing.uploaded_by, stream: existing.stream });
+    if (!allowed) {
+      return NextResponse.json({ detail: 'You can only edit documents you uploaded or manage.' }, { status: 403 });
+    }
+
+    // Non-admins may only re-scope a document into a target they're allowed to publish into
+    if ((stream !== undefined || semester !== undefined || section !== undefined || subject !== undefined) && user.role !== 'admin') {
+      const verdict = await validateUploadTarget(user, {
+        stream: stream ?? existing.stream,
+        semester: semester ?? existing.semester,
+        section: section ?? existing.section,
+        subject: subject ?? existing.subject,
+      });
+      if (!verdict.ok) {
+        return NextResponse.json({ detail: verdict.detail }, { status: 403 });
+      }
     }
 
     const updates: string[] = [];

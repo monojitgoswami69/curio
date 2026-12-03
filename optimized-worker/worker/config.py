@@ -4,7 +4,7 @@ Configuration — Pydantic Settings with environment variable validation.
 from __future__ import annotations
 
 from pydantic_settings import BaseSettings
-from pydantic import Field
+from pydantic import Field, model_validator
 from typing import Optional
 
 
@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     benchmark_mode: bool = Field(default=False, alias="BENCHMARK_MODE")
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
+
+    @model_validator(mode="after")
+    def _validate_chunking(self) -> "Settings":
+        # overlap >= size would make the chunker's `start += size - overlap`
+        # never advance — an infinite loop on the first paragraph.
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError(
+                f"CHUNK_OVERLAP ({self.chunk_overlap}) must be smaller than CHUNK_SIZE ({self.chunk_size})"
+            )
+        return self
 
 
 # Singleton

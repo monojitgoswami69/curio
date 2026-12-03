@@ -8,6 +8,80 @@ import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 const apiKey = process.env.GEMINI_API_KEY || '';
 const genAI = new GoogleGenerativeAI(apiKey);
 
+// ---------------------------------------------------------------------------
+// Model routing & fallback (roadmap Phase 3 groundwork)
+//   GEMINI_MODEL_CHAT   — Socratic chat (quality-sensitive)
+//   GEMINI_MODEL_FLASH  — bulk generation: quizzes, flashcards (cost-sensitive)
+//   LLM_FALLBACK_URL    — OpenAI-compatible endpoint (e.g. local vLLM/llama.cpp
+//                         server) used when Gemini fails after retries.
+// ---------------------------------------------------------------------------
+export const MODEL_CHAT =
+  process.env.GEMINI_MODEL_CHAT || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const MODEL_FLASH =
+  process.env.GEMINI_MODEL_FLASH || MODEL_CHAT;
+const FALLBACK_BASE = (process.env.LLM_FALLBACK_URL || '').replace(/\/$/, '');
+const FALLBACK_MODEL = process.env.LLM_FALLBACK_MODEL || 'local-model';
+const FALLBACK_TIMEOUT_MS = parseInt(process.env.LLM_FALLBACK_TIMEOUT_MS || '60000', 10);
+
+const usingFallback = () => Boolean(FALLBACK_BASE);
+
+/** Call an OpenAI-compatible /chat/completions endpoint. */
+async function openAiChat(
+  messages: Array<{ role: string; content: string }>,
+  opts: { stream?: boolean; json?: boolean; timeoutMs?: number } = {}
+): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs || FALLBACK_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${FALLBACK_BASE}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: FALLBACK_MODEL,
+        messages,
+        stream: false,
+        ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(`Fallback LLM HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
+    }
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content ?? '';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Non-streaming generation with automatic fallback to the OpenAI-compatible
+ * endpoint when Gemini fails. Returns a { text() } shim so call sites written
+ * for the Gemini SDK keep working.
+ */
+/**
+ * Run a non-streaming Gemini generateContent call with retries, then fall back
+ * to the OpenAI-compatible endpoint if configured. Returns a Gemini-shaped
+ * { response: { text() } } shim.
+ */
+async function generateContentResilient(
+  runGemini: () => Promise<any>,
+  prompt: string,
+  opts: { json?: boolean; timeoutMs?: number; system?: string } = {}
+): Promise<any> {
+  try {
+    return await runGemini();
+  } catch (geminiErr: any) {
+    if (!usingFallback()) throw geminiErr;
+    console.warn(`[LLM] Gemini failed (${geminiErr.message}); falling back to ${FALLBACK_MODEL}`);
+    const messages: Array<{ role: string; content: string }> = [];
+    if (opts.system) messages.push({ role: 'system', content: opts.system });
+    messages.push({ role: 'user', content: prompt });
+    const text = await openAiChat(messages, { json: opts.json, timeoutMs: opts.timeoutMs });
+    return { response: { text: () => text } };
+  }
+}
+
 /**
  * Exponential backoff retry utility with jitter for Gemini API calls
  */
@@ -129,10 +203,12 @@ Example:
     throw new Error('GEMINI_API_KEY is not configured. Cannot process chat requests.');
   }
 
-  const modelName = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const modelName = MODEL_CHAT;
   const sanitizedHistory = sanitizeHistory(conversationHistory);
 
-  try {
+  const encoder = new TextEncoder();
+
+  const geminiStream = async (): Promise<ReadableStream<Uint8Array>> => {
     const model = genAI.getGenerativeModel({
       model: modelName,
       systemInstruction: systemInstruction,
@@ -148,7 +224,6 @@ Example:
 
     const result = await callWithRetry(() => chat.sendMessageStream(userMessage));
 
-    const encoder = new TextEncoder();
     return new ReadableStream({
       async start(controller) {
         try {
@@ -168,8 +243,74 @@ Example:
         }
       },
     });
+  };
+
+  const fallbackStream = async (): Promise<ReadableStream<Uint8Array>> => {
+    const messages: Array<{ role: string; content: string }> = [
+      { role: 'system', content: systemInstruction },
+      ...sanitizedHistory.map((h) => ({
+        role: h.role === 'model' ? 'assistant' : 'user',
+        content: h.parts[0].text,
+      })),
+      { role: 'user', content: userMessage },
+    ];
+    return new ReadableStream({
+      async start(controller) {
+        try {
+          const abort = new AbortController();
+          const timer = setTimeout(() => abort.abort(), FALLBACK_TIMEOUT_MS);
+          const res = await fetch(`${FALLBACK_BASE}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: FALLBACK_MODEL, messages, stream: true }),
+            signal: abort.signal,
+          });
+          clearTimeout(timer);
+          if (!res.ok || !res.body) {
+            throw new Error(`Fallback LLM HTTP ${res.status}`);
+          }
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const payload = trimmed.slice(5).trim();
+              if (payload === '[DONE]') continue;
+              try {
+                const delta = JSON.parse(payload)?.choices?.[0]?.delta?.content;
+                if (delta) {
+                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: delta })}\n\n`));
+                }
+              } catch {}
+            }
+          }
+          controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
+          controller.close();
+        } catch (err: any) {
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ error: err.message || 'Fallback stream error' })}\n\n`)
+          );
+          controller.close();
+        }
+      },
+    });
+  };
+
+  try {
+    return await geminiStream();
   } catch (err: any) {
-    console.error(`Gemini Chat Stream Error with ${modelName}:`, err);
+    console.error(`Gemini Chat Stream Error with ${modelName}:`, err.message);
+    if (usingFallback()) {
+      console.warn('[LLM] Falling back to OpenAI-compatible streaming endpoint');
+      return fallbackStream();
+    }
     throw err;
   }
 }
@@ -257,7 +398,7 @@ export async function generateQuizQuestions({
   contextChunks?: string[];
   contextText?: string;
 }): Promise<QuizQuestionOutput[]> {
-  const modelName = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const modelName = MODEL_FLASH;
 
   if (!apiKey || apiKey.startsWith('dummy')) {
     throw new Error('GEMINI_API_KEY is not configured. Cannot generate quiz questions.');
@@ -287,9 +428,12 @@ ${contextPayload.substring(0, 6000)}`;
   });
 
   const result = await Promise.race([
-    callWithRetry(() => model.generateContent(prompt)),
+    generateContentResilient(() => callWithRetry(() => model.generateContent(prompt)), prompt, {
+      json: true,
+      timeoutMs: 30000,
+    }),
     new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Gemini quiz generation timed out after 30s')), 30000)
+      setTimeout(() => reject(new Error('Quiz generation timed out after 30s')), 30000)
     ),
   ]);
 
@@ -322,3 +466,151 @@ ${contextPayload.substring(0, 6000)}`;
 }
 
 export const generateQuizStructured = generateQuizQuestions;
+
+export interface FlashcardOutput {
+  front: string;
+  back: string;
+  page?: number | null;
+}
+
+/** Strip markdown fences and repair truncated JSON arrays (same spirit as parseQuizJson). */
+function parseJsonArray(rawText: string): any[] {
+  let clean = rawText.trim();
+  if (clean.startsWith('```')) {
+    clean = clean.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  }
+  try {
+    const direct = JSON.parse(clean);
+    if (Array.isArray(direct)) return direct;
+    if (Array.isArray(direct?.cards)) return direct.cards;
+    // Single flashcard object (from-selection shape)
+    if (direct?.front && direct?.back) return [direct];
+  } catch {}
+  const lastCloseBrace = clean.lastIndexOf('}');
+  if (lastCloseBrace !== -1) {
+    let truncated = clean.substring(0, lastCloseBrace + 1).trim();
+    if (truncated.startsWith('[') && !truncated.endsWith(']')) truncated += ']';
+    else if (!truncated.startsWith('[') && truncated.includes('[')) {
+      truncated = truncated.substring(truncated.indexOf('[')) + ']';
+    }
+    try {
+      const parsed = JSON.parse(truncated);
+      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed?.cards)) return parsed.cards;
+    } catch {}
+  }
+  const fallback = JSON.parse(clean);
+  if (Array.isArray(fallback)) return fallback;
+  if (Array.isArray(fallback?.cards)) return fallback.cards;
+  if (fallback?.front && fallback?.back) return [fallback];
+  return [];
+}
+
+/**
+ * Turn a student's highlighted passage into ONE flashcard, grounded in the
+ * surrounding chunk text for context.
+ */
+export async function generateFlashcardFromSelection(
+  selection: string,
+  chunkContext: string,
+  subject: string
+): Promise<FlashcardOutput> {
+  if (!apiKey || apiKey.startsWith('dummy')) {
+    throw new Error('GEMINI_API_KEY is not configured.');
+  }
+  const modelName = MODEL_FLASH;
+  const prompt = `A student highlighted this passage from their course material for "${subject}":
+"""${selection.substring(0, 600)}"""
+
+Surrounding material for context:
+${chunkContext.substring(0, 2500)}
+
+Create ONE flashcard from this highlight. Return strict JSON: {"front": "...", "back": "..."}.
+- front: a precise question the highlighted passage answers (never reference "the passage").
+- back: the concise answer (1-3 sentences).`;
+
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: { temperature: 0.2, maxOutputTokens: 500, responseMimeType: 'application/json' },
+  });
+
+  const result = await generateContentResilient(() => model.generateContent(prompt), prompt, {
+    json: true,
+    timeoutMs: 20000,
+    system: 'You create study flashcards. Output strict JSON only.',
+  });
+  const parsed = parseJsonArray(result.response.text());
+  const card = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (!card?.front || !card?.back) {
+    throw new Error('Could not generate a flashcard from this selection.');
+  }
+  return { front: String(card.front).trim(), back: String(card.back).trim(), page: null };
+}
+
+/**
+ * Generate atomic Q&A flashcards from course material (structured JSON).
+ */
+export async function generateFlashcards({
+  subject,
+  contextText,
+  numCards = 10,
+}: {
+  subject: string;
+  contextText: string;
+  numCards?: number;
+}): Promise<FlashcardOutput[]> {
+  const modelName = MODEL_FLASH;
+
+  if (!apiKey || apiKey.startsWith('dummy')) {
+    throw new Error('GEMINI_API_KEY is not configured. Cannot generate flashcards.');
+  }
+
+  const prompt = `Generate exactly ${numCards} atomic question-and-answer flashcards for college students studying "${subject}".
+Return a strict JSON array of objects. Each object must have:
+- "front": string — a precise, self-contained prompt (a term to define, a "What/Why/How" question, a step-listing request). Never reference "the text" or "the passage".
+- "back": string — the concise answer (1-3 sentences, or a short list). It must be fully understandable without seeing the front.
+- "page": integer or null — the page number of the section the card came from, if the section marker includes one.
+
+Rules:
+- One concept per card; split multi-part topics into multiple cards.
+- Cover the most exam-relevant definitions, mechanisms, comparisons, and lists in the material.
+- No duplicates or near-duplicates.
+
+Reference Course Material (sections are marked with their page numbers):
+${contextText.substring(0, 6000)}`;
+
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: {
+      temperature: 0.3,
+      maxOutputTokens: 8192,
+      responseMimeType: 'application/json',
+    },
+  });
+
+  const result = await Promise.race([
+    generateContentResilient(() => callWithRetry(() => model.generateContent(prompt)), prompt, {
+      json: true,
+      timeoutMs: 45000,
+      system: 'You are an academic flashcard generator. Output strict JSON only.',
+    }),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Flashcard generation timed out after 45s')), 45000)
+    ),
+  ]);
+
+  const text = result.response.text();
+  const parsed = parseJsonArray(text);
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new Error('Gemini returned no flashcards. Please try again.');
+  }
+
+  return parsed
+    .filter((c: any) => c && typeof c.front === 'string' && typeof c.back === 'string' && c.front.trim() && c.back.trim())
+    .map((c: any) => ({
+      front: String(c.front).trim(),
+      back: String(c.back).trim(),
+      page: Number.isFinite(Number(c.page)) && Number(c.page) > 0 ? Math.floor(Number(c.page)) : null,
+    }));
+}

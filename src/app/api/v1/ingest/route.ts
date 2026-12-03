@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, requireRole } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
+import { validateUploadTarget } from '@/lib/server/analyticsScope';
 import { uploadStorageFile } from '@/lib/server/storage';
 import { logAudit } from '@/lib/server/audit';
 import { invalidateFilterCache } from '@/app/api/v1/filters/route';
@@ -80,89 +81,10 @@ export async function POST(req: NextRequest) {
 
     // Non-admin (hod/faculty) uploads must target a stream/semester/section/subject
     // combination they're assigned to (hod_streams ∪ faculty_assignments). No cross-scope.
-    if (user.scope === 'dashboard' && user.role !== 'admin') {
-      const { resolveScope } = await import('@/lib/server/analyticsScope');
-      const scope = await resolveScope(user);
-      if (scope.mode === 'all') {
-        // Admin — no restriction (shouldn't reach here due to role check above)
-      } else {
-        // Check stream: must be in hod_streams OR a faculty_assignment stream
-        const allowedStreams = new Set(
-          [...scope.hodStreams, ...scope.assignments.map((a) => a.stream)].map((s) => s.toLowerCase())
-        );
-        if (stream === 'General' || !stream) {
-          return NextResponse.json(
-            { detail: 'Please choose a specific stream you teach (General is admin-only).' },
-            { status: 400 }
-          );
-        }
-        if (!allowedStreams.has(stream.toLowerCase())) {
-          return NextResponse.json(
-            { detail: `You are not assigned to the "${stream}" stream.` },
-            { status: 403 }
-          );
-        }
-
-        // If semester is specified (not General), check it's in assignments
-        if (semester && semester !== 'General') {
-          const allowedSemesters = new Set(
-            scope.assignments
-              .filter((a) => a.stream.toLowerCase() === stream.toLowerCase())
-              .map((a) => a.semester)
-          );
-          // HOD gets all semesters within their streams
-          if (scope.hodStreams.map((s) => s.toLowerCase()).includes(stream.toLowerCase())) {
-            // HOD can upload to any semester in their stream — skip semester check
-          } else if (allowedSemesters.size > 0 && !allowedSemesters.has(semester)) {
-            return NextResponse.json(
-              { detail: `You are not assigned to semester ${semester} in stream ${stream}.` },
-              { status: 403 }
-            );
-          }
-        }
-
-        // If section is specified (not General), check it's in assignments
-        if (section && section !== 'General') {
-          const allowedSections = new Set(
-            scope.assignments
-              .filter(
-                (a) =>
-                  a.stream.toLowerCase() === stream.toLowerCase() &&
-                  (!semester || semester === 'General' || a.semester === semester)
-              )
-              .map((a) => a.section.toLowerCase())
-          );
-          if (scope.hodStreams.map((s) => s.toLowerCase()).includes(stream.toLowerCase())) {
-            // HOD can upload to any section in their stream — skip section check
-          } else if (allowedSections.size > 0 && !allowedSections.has(section.toLowerCase())) {
-            return NextResponse.json(
-              { detail: `You are not assigned to section "${section}" in ${stream} sem ${semester}.` },
-              { status: 403 }
-            );
-          }
-        }
-
-        // If subject is specified (not General), check it's in assignments
-        if (subject && subject !== 'General') {
-          const allowedSubjects = new Set(
-            scope.assignments
-              .filter(
-                (a) =>
-                  a.stream.toLowerCase() === stream.toLowerCase() &&
-                  (!semester || semester === 'General' || a.semester === semester) &&
-                  (!section || section === 'General' || a.section.toLowerCase() === section.toLowerCase())
-              )
-              .map((a) => a.subject.toLowerCase())
-          );
-          if (scope.hodStreams.map((s) => s.toLowerCase()).includes(stream.toLowerCase())) {
-            // HOD can upload to any subject in their stream — skip subject check
-          } else if (allowedSubjects.size > 0 && !allowedSubjects.has(subject.toLowerCase())) {
-            return NextResponse.json(
-              { detail: `You are not assigned to teach "${subject}" for this class.` },
-              { status: 403 }
-            );
-          }
-        }
+    if (user.scope === 'dashboard') {
+      const verdict = await validateUploadTarget(user, { stream, semester, section, subject });
+      if (!verdict.ok) {
+        return NextResponse.json({ detail: verdict.detail }, { status: 403 });
       }
     }
 
@@ -178,25 +100,33 @@ export async function POST(req: NextRequest) {
     // By now fileBuffer is guaranteed (we returned 400 above if both were empty).
     const finalBuffer: Buffer = fileBuffer as Buffer;
 
-    // 1. Upload original asset to storage (Cloudflare R2)
-    let storageProvider = 'local';
-    let fileKey: string | null = null;
-    let previewUrl: string | null = null;
-    const fileSize = finalBuffer.length;
-
-    try {
-      const stored = await uploadStorageFile({
-        filename: fileName,
-        buffer: finalBuffer,
-        mimeType,
-        folder: 'course_materials',
-      });
-      storageProvider = stored.provider;
-      fileKey = stored.fileKey || null;
-      previewUrl = stored.publicUrl || null;
-    } catch (storageErr: any) {
-      console.warn('Storage upload note (proceeding with indexing):', storageErr.message);
+    const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+    if (finalBuffer.length > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ detail: 'File too large. Maximum upload size is 50MB.' }, { status: 413 });
     }
+    const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'pptx', 'md', 'markdown', 'txt', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tiff'];
+    const uploadExt = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
+    if (!ALLOWED_EXTENSIONS.includes(uploadExt)) {
+      return NextResponse.json(
+        { detail: `Unsupported file type "${uploadExt ? `.${uploadExt}` : ''}". Allowed: ${ALLOWED_EXTENSIONS.join(', ')}.` },
+        { status: 415 }
+      );
+    }
+
+    // 1. Upload original asset to storage (Cloudflare R2 or local disk).
+    // Failure here is FATAL: a document row without a stored source file can
+    // never be processed by the worker, so we fail the request instead of
+    // creating a doomed row and burning worker retries.
+    const stored = await uploadStorageFile({
+      filename: fileName,
+      buffer: finalBuffer,
+      mimeType,
+      folder: 'course_materials',
+    });
+    const storageProvider = stored.provider;
+    const fileKey: string | null = stored.fileKey || null;
+    const previewUrl: string | null = stored.publicUrl || null;
+    const fileSize = finalBuffer.length;
 
     // 2. Insert document row (status = processing)
     const docRes = await query(

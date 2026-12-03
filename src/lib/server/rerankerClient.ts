@@ -86,6 +86,13 @@ export async function rerankDocuments(
     }
 
     const data = await res.json();
+    // Validate the payload shape — a 200 from an impostor service (or a
+    // misconfigured proxy) must fall back to RRF order, not silently yield
+    // an empty rerank that drops all candidates.
+    if (!data || !Array.isArray(data.results)) {
+      throw new Error('Reranker returned a malformed response (missing results array)');
+    }
+
     const duration = performance.now() - t0;
 
     return {

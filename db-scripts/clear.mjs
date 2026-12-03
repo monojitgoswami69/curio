@@ -71,6 +71,13 @@ async function clearDb() {
     'query_logs',
     'curriculum',
     'quiz_results',
+    'quizzes',
+    'flashcards',
+    'assignments',
+    'assignment_submissions',
+    'concept_mastery',
+    'document_concepts',
+    'highlights',
     'chat_messages',
     'chat_sessions',
     'faculty_assignments',
@@ -104,7 +111,7 @@ async function clearDb() {
     console.log('✅ All tables successfully truncated!');
 
     console.log('\n======================================================');
-    console.log('🎉 DATABASE CLEARED: All 10 tables are now completely empty.');
+    console.log(`🎉 DATABASE CLEARED: All ${tables.length} tables are now completely empty.`);
     console.log('💡 Tip: Run \'npm run db:seed\' to re-populate admin and curriculum.');
     console.log('======================================================\n');
   } catch (err) {
