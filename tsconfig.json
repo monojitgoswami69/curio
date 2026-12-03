@@ -39,9 +39,6 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules",
-    "admin-frontend",
-    "chatbot-frontend",
-    "backend-v1"
+    "node_modules"
   ]
 }

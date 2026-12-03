@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
+import { canAccessDocument } from '@/lib/server/analyticsScope';
 import { getStorageDownloadUrl } from '@/lib/server/storage';
 
 export async function GET(
@@ -36,7 +37,12 @@ export async function GET(
         [user.uid]
       ).catch(() => ({ rows: [], rowCount: 0 }));
 
-      if (profileRes.rowCount && profileRes.rowCount > 0) {
+      if (!profileRes.rowCount) {
+        // Fail closed: a student token whose profile row is gone (deleted or
+        // reseeded account) must not bypass the scope check.
+        return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
+      }
+      if (profileRes.rowCount > 0) {
         const p = profileRes.rows[0] as any;
         const streamOk =
           !doc.stream ||
@@ -54,6 +60,14 @@ export async function GET(
         if (!streamOk || !semOk || !secOk) {
           return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
         }
+      }
+    }
+
+    // Dashboard role scoping: admins see all; hod/faculty only within their scope
+    if (user.scope === 'dashboard' && user.role !== 'admin') {
+      const allowed = await canAccessDocument(user, documentId);
+      if (!allowed) {
+        return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
       }
     }
 
@@ -84,17 +98,39 @@ export async function GET(
       if (foundPath) {
         const buffer = fs.readFileSync(foundPath);
         const filename = doc.file_name || doc.title || 'document.pdf';
-        const disposition = isDownload
-          ? `attachment; filename="${encodeURIComponent(filename)}"`
-          : `inline; filename="${encodeURIComponent(filename)}"`;
+
+        // Serve a server-derived Content-Type — the stored mime_type comes
+        // from the uploader and could claim text/html for stored-XSS. Only
+        // genuinely safe types are served inline; everything else downloads.
+        const ext = filename.includes('.') ? filename.split('.').pop()!.toLowerCase() : '';
+        const TYPE_MAP: Record<string, string> = {
+          pdf: 'application/pdf',
+          png: 'image/png',
+          jpg: 'image/jpeg',
+          jpeg: 'image/jpeg',
+          webp: 'image/webp',
+          gif: 'image/gif',
+          bmp: 'image/bmp',
+          tiff: 'image/tiff',
+          txt: 'text/plain; charset=utf-8',
+          md: 'text/plain; charset=utf-8',
+          markdown: 'text/plain; charset=utf-8',
+          doc: 'application/msword',
+          docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        };
+        const contentType = TYPE_MAP[ext] || 'application/octet-stream';
+        const inlineSafe = /^(application\/pdf|image\/|text\/plain)/.test(contentType) && !isDownload;
+        const disposition = `${inlineSafe ? 'inline' : 'attachment'}; filename="${encodeURIComponent(filename)}"`;
 
         return new Response(buffer, {
           status: 200,
           headers: {
-            'Content-Type': doc.mime_type || 'application/pdf',
+            'Content-Type': contentType,
             'Content-Disposition': disposition,
             'Content-Length': String(buffer.length),
-            'Cache-Control': 'public, max-age=3600',
+            'Cache-Control': 'private, max-age=3600',
+            'X-Content-Type-Options': 'nosniff',
           },
         });
       }

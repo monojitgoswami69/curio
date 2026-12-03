@@ -15,6 +15,7 @@ import {
   Loader2,
   AlertTriangle,
   CheckCircle2,
+  RotateCcw,
 } from 'lucide-react';
 import Link from 'next/link';
 import { formatBytes, formatDate } from '@/lib/client/utils';
@@ -28,20 +29,34 @@ export default function KnowledgeBasePage() {
   const [previewDoc, setPreviewDoc] = useState<DocumentInfo | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalDocs, setTotalDocs] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const loadDocuments = async (silent = false) => {
+  const loadDocuments = async (silent = false, targetPage = 1) => {
     if (!silent) setLoading(true);
     try {
-      const res = await api.documents.list();
+      const res = await api.documents.list({ page: targetPage, pageSize: 50 });
       const docs = res.documents || [];
-      setDocuments(docs);
+      // Page 1 replaces; later pages append without duplicating rows that
+      // shifted between page boundaries (new uploads change created_at order).
+      setDocuments((prev) => {
+        if (targetPage === 1) return docs;
+        const seen = new Set(prev.map((d) => d.document_id || d.id));
+        return [...prev, ...docs.filter((d) => !seen.has(d.document_id || d.id))];
+      });
+      setPage(targetPage);
+      setHasMore(Boolean(res.hasMore));
+      setTotalDocs(res.total ?? docs.length);
 
-      // If any document is still processing, poll again in 3 seconds
+      // If any loaded document is still processing, poll again in 3 seconds
       const hasProcessing = docs.some((d: any) => d.status === 'processing');
       if (hasProcessing) {
         if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
-        pollTimerRef.current = setTimeout(() => loadDocuments(true), 3000);
+        pollTimerRef.current = setTimeout(() => loadDocuments(true, targetPage), 3000);
       }
     } catch {
       if (!silent) showError('Failed to load knowledge base documents');
@@ -54,8 +69,113 @@ export default function KnowledgeBasePage() {
     loadDocuments();
     return () => {
       if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+      for (const es of progressSourcesRef.current.values()) es.close();
+      progressSourcesRef.current.clear();
     };
   }, []);
+
+  const progressSourcesRef = useRef<Map<string, EventSource>>(new Map());
+
+  const toggleSelect = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const bulkDelete = async () => {
+    if (selected.size === 0) return;
+    if (!confirm(`Delete ${selected.size} selected document(s)? This cannot be undone.`)) return;
+    setBulkBusy(true);
+    let ok = 0;
+    for (const id of selected) {
+      try {
+        await api.documents.delete(id);
+        ok++;
+      } catch {}
+    }
+    setBulkBusy(false);
+    setSelected(new Set());
+    showSuccess(`Deleted ${ok} document(s)`);
+    loadDocuments(true, 1);
+  };
+
+  const bulkReindex = async () => {
+    if (selected.size === 0) return;
+    setBulkBusy(true);
+    let ok = 0;
+    for (const id of selected) {
+      try {
+        await api.documents.reindex(id);
+        ok++;
+      } catch {}
+    }
+    setBulkBusy(false);
+    setSelected(new Set());
+    showSuccess(`Re-indexing queued for ${ok} document(s)`);
+    loadDocuments(true, 1);
+  };
+
+  const handleReindex = async (docId: string) => {
+    try {
+      const res = await api.documents.reindex(docId);
+      showSuccess(res.message || 'Re-indexing queued');
+      loadDocuments(true, 1);
+    } catch (err: any) {
+      showError(err.message || 'Failed to queue re-index');
+    }
+  };
+
+  // Live per-row ingestion progress over SSE: one stream per processing
+  // document updates its progress in place; final events close the stream
+  // and refresh the list.
+  useEffect(() => {
+    const processing = documents.filter((d: any) => d.status === 'processing');
+    const active = new Set(processing.map((d) => d.document_id || d.id));
+
+    for (const [id, es] of progressSourcesRef.current) {
+      if (!active.has(id)) {
+        es.close();
+        progressSourcesRef.current.delete(id);
+      }
+    }
+
+    for (const d of processing) {
+      const id = d.document_id || d.id;
+      if (progressSourcesRef.current.has(id)) continue;
+      try {
+        const es = new EventSource(`/api/v1/documents/${id}/progress/stream`);
+        es.onmessage = (evt) => {
+          try {
+            const data = JSON.parse(evt.data);
+            if (data.final || data.status === 'ready' || data.status === 'failed') {
+              es.close();
+              progressSourcesRef.current.delete(id);
+              loadDocuments(true, 1);
+              return;
+            }
+            if (typeof data.processing_progress === 'number') {
+              setDocuments((prev) =>
+                prev.map((row: any) =>
+                  (row.document_id || row.id) === id
+                    ? { ...row, processing_progress: data.processing_progress, status: data.status }
+                    : row
+                )
+              );
+            }
+          } catch {}
+        };
+        es.onerror = () => {
+          es.close();
+          progressSourcesRef.current.delete(id);
+        };
+        progressSourcesRef.current.set(id, es);
+      } catch {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documents, page]);
 
   const handleDelete = async (docId: string) => {
     if (!confirm('Are you sure you want to delete this document from NeonDB and Cloud Storage?')) return;
@@ -130,6 +250,33 @@ export default function KnowledgeBasePage() {
         />
       </div>
 
+      {/* Bulk actions */}
+      {selected.size > 0 && (
+        <div className="flex items-center gap-2.5 bg-indigo-50 border border-indigo-200 rounded-xl p-3">
+          <span className="text-xs font-bold text-indigo-800 px-1">{selected.size} selected</span>
+          <button
+            onClick={bulkReindex}
+            disabled={bulkBusy}
+            className="px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-lg text-xs font-semibold hover:bg-indigo-100 disabled:opacity-40 cursor-pointer"
+          >
+            Re-index selected
+          </button>
+          <button
+            onClick={bulkDelete}
+            disabled={bulkBusy}
+            className="px-3 py-1.5 bg-rose-600 text-white rounded-lg text-xs font-semibold hover:bg-rose-700 disabled:opacity-40 cursor-pointer"
+          >
+            Delete selected
+          </button>
+          <button
+            onClick={() => setSelected(new Set())}
+            className="px-3 py-1.5 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 rounded-lg cursor-pointer"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
       {/* Documents Table */}
       <div className="bg-white border border-neutral-200 rounded-xl p-5 md:p-6 shadow-sm">
         {loading ? (
@@ -148,6 +295,21 @@ export default function KnowledgeBasePage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-neutral-200 text-neutral-500 uppercase font-semibold">
+                  <th className="py-3 px-4 w-8">
+                    <input
+                      type="checkbox"
+                      checked={filtered.length > 0 && filtered.every((d: any) => selected.has(d.document_id || d.id))}
+                      onChange={(e) =>
+                        setSelected(
+                          e.target.checked
+                            ? new Set(filtered.map((d: any) => d.document_id || d.id))
+                            : new Set()
+                        )
+                      }
+                      className="cursor-pointer"
+                      title="Select all"
+                    />
+                  </th>
                   <th className="py-3 px-4">Document Title</th>
                   <th className="py-3 px-4">Subject</th>
                   <th className="py-3 px-4">Stream / Sem</th>
@@ -167,6 +329,14 @@ export default function KnowledgeBasePage() {
 
                   return (
                     <tr key={docId} className="hover:bg-neutral-50/80 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(docId)}
+                          onChange={() => toggleSelect(docId)}
+                          className="cursor-pointer"
+                        />
+                      </td>
                       <td className="py-3.5 px-4 font-bold text-neutral-900 flex items-center gap-2.5">
                         <FileText className="w-4 h-4 text-indigo-600 flex-shrink-0" />
                         <span className="truncate max-w-xs">{doc.title || doc.file_name}</span>
@@ -217,6 +387,16 @@ export default function KnowledgeBasePage() {
                           >
                             <Eye className="w-4 h-4" />
                           </button>
+                          {(status === 'failed' || status === 'ready') && (
+                            <button
+                              onClick={() => handleReindex(docId)}
+                              disabled={isDeleting}
+                              className="p-1.5 hover:bg-indigo-50 text-indigo-500 hover:text-indigo-700 rounded-lg transition-colors disabled:opacity-30"
+                              title={status === 'failed' ? 'Re-index Document' : 'Re-process Document'}
+                            >
+                              <RotateCcw className="w-4 h-4" />
+                            </button>
+                          )}
                           <button
                             onClick={() => handleDelete(docId)}
                             disabled={isDeleting}
@@ -235,6 +415,18 @@ export default function KnowledgeBasePage() {
           </div>
         )}
       </div>
+
+      {hasMore && !loading && (
+        <div className="text-center">
+          <button
+            onClick={() => loadDocuments(false, page + 1)}
+            disabled={loading}
+            className="px-4 py-2 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-xl text-xs font-semibold text-neutral-700 hover:text-neutral-900 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+          >
+            Load more ({Math.max(0, totalDocs - documents.length)} remaining)
+          </button>
+        </div>
+      )}
 
       <FilePreview
         document={previewDoc}

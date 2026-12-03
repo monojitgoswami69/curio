@@ -124,7 +124,7 @@ A background worker that polls `ingestion_jobs`, downloads uploaded files, extra
 ```
 Poll ingestion_jobs (FOR UPDATE SKIP LOCKED)
   → Download file from Cloudflare R2 / local storage
-  → Extract text (PyMuPDF for PDF, python-docx, python-pptx, markdown)
+  → Extract text (PyMuPDF for PDF, mammoth for DOCX, python-pptx, markdown)
   → OCR (pytesseract, eng+hin) for image-only pages
   → Paragraph-aware chunking (configurable size/overlap)
   → POST /embed/batch to embedding service
@@ -209,10 +209,11 @@ All retrieval strictly enforces academic scoping filters (stream, semester, sect
 | `dashboard_users` | Admin/HOD/faculty accounts |
 | `chat_sessions` / `chat_messages` | Conversation history |
 | `query_citations` | Tracks which chunks were cited per query |
-| `quiz_attempts` / `quiz_questions` | Assessment data |
+| `quizzes` / `quiz_results` | Persistent quiz lifecycle (available/in-progress/completed) + submitted-attempt history |
 | `faculty_assignments` | Teaching scope (stream/sem/section/subject) |
-| `curriculum_semesters` / `curriculum_subjects` | Academic structure |
+| `curriculum` | Academic structure (subjects + sections per stream/semester) |
 | `audit_logs` | Action audit trail |
+| `hod_streams` / `faculty_assignments` | Multi-assignment role scoping (HOD streams, faculty teaching combos) |
 
 ---
 

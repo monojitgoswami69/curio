@@ -2,12 +2,28 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { generateQuizStructured } from '@/lib/server/llm';
+import { resolveScope, dashboardScopeClause } from '@/lib/server/analyticsScope';
+import { checkRateLimit } from '@/lib/server/rateLimit';
 
 export async function POST(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
     if (!user) {
       return NextResponse.json({ detail: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Cost guard: each generation spends a Gemini call.
+    if (!checkRateLimit(`quiz-gen-daily:${user.uid}`, 40, 24 * 60 * 60 * 1000).allowed) {
+      return NextResponse.json(
+        { detail: 'Daily quiz generation budget reached. Please come back tomorrow.' },
+        { status: 429, headers: { 'Retry-After': '3600' } }
+      );
+    }
+    if (!checkRateLimit(`quiz-gen:${user.uid}`, 10, 10 * 60 * 1000).allowed) {
+      return NextResponse.json(
+        { detail: 'Too many quiz generations in a short period. Please wait a bit.' },
+        { status: 429, headers: { 'Retry-After': '300' } }
+      );
     }
 
     const body = await req.json();
@@ -22,22 +38,29 @@ export async function POST(req: NextRequest) {
       section: reqSection,
     } = body;
 
-    // Auto-lookup student profile for stream/semester/section scoping
-    let studentStream = reqStream;
-    let studentSem = reqSem;
-    let studentSection = reqSection;
-    try {
+    // Scope pinning: students are ALWAYS scoped by their enrollment profile —
+    // request-supplied stream/semester/section are ignored for them.
+    let studentStream: string | undefined;
+    let studentSem: string | undefined;
+    let studentSection: string | undefined;
+
+    if (user.role === 'student') {
       const profileRes = await query(
         'SELECT stream, sem, section FROM student_users WHERE id = $1;',
         [user.uid]
       );
-      if (profileRes.rowCount && profileRes.rowCount > 0) {
-        const profile = profileRes.rows[0] as any;
-        studentStream = studentStream || profile.stream;
-        studentSem = studentSem || profile.sem;
-        studentSection = studentSection || profile.section;
+      if (!profileRes.rowCount) {
+        return NextResponse.json({ detail: 'Student profile not found' }, { status: 404 });
       }
-    } catch {}
+      const profile = profileRes.rows[0] as any;
+      studentStream = profile.stream;
+      studentSem = profile.sem;
+      studentSection = profile.section;
+    } else {
+      studentStream = reqStream;
+      studentSem = reqSem;
+      studentSection = reqSection;
+    }
 
     // Collect chunks — scoped by the student's enrollment. document_id is
     // AND-ed with scope (never bypasses it), same as the chat/search routes.
@@ -90,17 +113,38 @@ export async function POST(req: NextRequest) {
       pIdx++;
     }
 
+    // Hod/faculty chunk access is constrained to their assignments, mirroring
+    // the listing routes — request filters can only narrow within it.
+    if (user.scope === 'dashboard' && user.role !== 'admin') {
+      const scope = await resolveScope(user);
+      const dsc = dashboardScopeClause(
+        { stream: 'stream', semester: 'semester', section: 'section', subject: 'subject' },
+        scope,
+        pIdx
+      );
+      sql += dsc.sql;
+      params.push(...dsc.params);
+      pIdx = dsc.nextIdx;
+    }
+
     sql += ` ORDER BY chunk_index ASC LIMIT 25;`;
     const res = await query(sql, params);
 
-    let contextText = '';
-    if (res.rowCount && res.rowCount > 0) {
-      contextText = res.rows
-        .map((r, i) => `--- Section ${i + 1} (${r.title || r.file_name}) ---\n${r.raw_content}`)
-        .join('\n\n');
-    } else {
-      contextText = `Course syllabus and overview for ${subject}. Key concepts, architectures, definitions, and operational principles.`;
+    // No material in scope -> refuse rather than generating generic,
+    // un-grounded questions from a fabricated fallback context.
+    if (!res.rowCount || res.rowCount === 0) {
+      return NextResponse.json(
+        {
+          detail:
+            'No course material found for this scope/subject yet. Upload or select material first — quizzes are generated strictly from your course materials.',
+        },
+        { status: 400 }
+      );
     }
+
+    const contextText = res.rows
+      .map((r, i) => `--- Section ${i + 1} (${r.title || r.file_name}) ---\n${r.raw_content}`)
+      .join('\n\n');
 
     const quizQuestions = await generateQuizStructured({
       subject,
@@ -114,7 +158,8 @@ export async function POST(req: NextRequest) {
 
     const quizId = `quiz_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-    // Persist quiz so students can track, pause, and resume anytime
+    // Persist quiz (FULL questions incl. correct_option) so students can
+    // track, pause, and resume anytime. Grading happens server-side later.
     try {
       await query(
         `INSERT INTO quizzes (id, user_id, subject, num_questions, document_id, file_name, questions, status)
@@ -130,15 +175,30 @@ export async function POST(req: NextRequest) {
           JSON.stringify(questionsList),
         ]
       );
-    } catch (dbErr) {
+    } catch (dbErr: any) {
+      // Fail the request — returning a quiz_id with no persisted record would
+      // let the student answer the whole quiz and then lose it on submit.
       console.error('Failed to persist quiz record:', dbErr);
+      return NextResponse.json(
+        { detail: 'Failed to create the quiz record. Please try again.' },
+        { status: 500 }
+      );
     }
+
+    // The client must never receive correct answers during the exam — they
+    // live server-side and are returned only via the review endpoint after
+    // the quiz is completed.
+    const publicQuestions = questionsList.map((q: any) => ({
+      id: q.id,
+      question: q.question,
+      options: Array.isArray(q.options) ? q.options : [],
+    }));
 
     const quizResponse = {
       quiz_id: quizId,
       subject: subject || 'General',
       num_questions: questionsList.length,
-      questions: questionsList,
+      questions: publicQuestions,
       status: 'available',
     };
 

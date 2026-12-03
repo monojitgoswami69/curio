@@ -396,7 +396,7 @@ export default function ManageFacultyPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-neutral-600 uppercase tracking-wider mb-1">Initial Password <span className="text-rose-500">*</span></label>
-                      <input type="text" required minLength={6} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="min 6 chars" className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs text-neutral-900 font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none" />
+                      <input type="text" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="min 8 chars" className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs text-neutral-900 font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none" />
                     </div>
                   </>
                 )}
@@ -503,7 +503,7 @@ export default function ManageFacultyPage() {
             <form onSubmit={submitReset} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 uppercase tracking-wider mb-1">New Password</label>
-                <input type="text" required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="min 6 chars" className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs text-neutral-900 font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none" />
+                <input type="text" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="min 8 chars" className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs text-neutral-900 font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none" />
               </div>
               <div className="flex gap-2 justify-end pt-3 border-t border-neutral-100">
                 <button type="button" onClick={() => setResetTarget(null)} className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-xl transition-colors">Cancel</button>

@@ -6,7 +6,7 @@ import { useStudentAuth } from '@/context/StudentAuthContext';
 import { useToast } from '@/context/ToastContext';
 import { api } from '@/lib/client/api';
 import Dropdown from '@/components/student/common/Dropdown';
-import { ClipboardCheck, ClipboardList, Loader2, ChevronRight } from 'lucide-react';
+import { ClipboardCheck, ClipboardList, Loader2, ChevronRight, Download } from 'lucide-react';
 
 export default function ExamPreparationPage() {
   const router = useRouter();
@@ -24,6 +24,9 @@ export default function ExamPreparationPage() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [openingQuizId, setOpeningQuizId] = useState<string | null>(null);
   const [activeQuizzes, setActiveQuizzes] = useState<any[]>([]);
+  const [mastery, setMastery] = useState<any>(null);
+  const [assignments, setAssignments] = useState<any[]>([]);
+  const [takingAssignment, setTakingAssignment] = useState<any | null>(null);
 
   const allQuizzes = useMemo(() => {
     const incomplete = (activeQuizzes || []).map((q: any) => ({
@@ -44,10 +47,14 @@ export default function ExamPreparationPage() {
   const loadData = async () => {
     setLoadingStats(true);
     try {
-      const [filterData, historyData] = await Promise.all([
+      const [filterData, historyData, masteryData, assignData] = await Promise.all([
         api.filters.getFilters().catch(() => ({ subjects: [] })),
         api.quiz.history().catch(() => null),
+        api.mastery.get().catch(() => null),
+        api.assignments.list().catch(() => ({ assignments: [] })),
       ]);
+      setMastery(masteryData);
+      setAssignments((assignData as any)?.assignments || []);
 
       if (filterData) {
         if (filterData.subjects?.length > 0) {
@@ -266,6 +273,54 @@ export default function ExamPreparationPage() {
           </div>
         </div>
 
+        {/* Assigned Assessments (from faculty) */}
+        {assignments.length > 0 && (
+          <div className="bg-white p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-slate-100">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-bold text-slate-800 font-headline">Assigned Assessments</h2>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                {assignments.filter((a) => !a.taken).length} pending
+              </span>
+            </div>
+            <div className="space-y-2">
+              {assignments.slice(0, 5).map((a: any) => (
+                <div key={a.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors">
+                  <div className="min-w-0">
+                    <div className="font-bold text-[14px] text-slate-900 truncate">{a.title}</div>
+                    <div className="text-[12px] text-slate-500">
+                      {a.subject} · {a.num_questions} questions · by {a.creator_name || 'Faculty'}
+                      {a.due_at ? ` · due ${new Date(a.due_at).toLocaleDateString()}` : ''}
+                    </div>
+                  </div>
+                  {a.taken ? (
+                    <div className="text-right shrink-0">
+                      <div className={`text-[16px] font-black ${a.my_percentage >= 50 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                        {a.my_percentage}%
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-bold uppercase">Done</div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const detail = await api.assignments.get(a.id);
+                          setTakingAssignment(detail);
+                        } catch (err: any) {
+                          showError(err.message || 'Failed to load assignment');
+                        }
+                      }}
+                      className="px-4 py-2 bg-[#0d47a1] text-white text-xs font-bold rounded-xl hover:bg-blue-800 transition-colors shrink-0 cursor-pointer"
+                    >
+                      Take Assessment
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Bottom Grid */}
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch pb-6">
           {/* Left Column */}
@@ -323,6 +378,33 @@ export default function ExamPreparationPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Mastery focus areas — BKT over quiz answers + flashcard reviews */}
+              {mastery?.focus_areas?.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-slate-100">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+                    Focus Areas (mastery)
+                  </div>
+                  <div className="space-y-1.5">
+                    {mastery.focus_areas.map((f: any) => (
+                      <div key={f.subject} className="flex items-center gap-2">
+                        <span className="text-[12px] text-slate-600 w-44 truncate" title={f.subject}>
+                          {f.subject}
+                        </span>
+                        <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              f.mastery >= 60 ? 'bg-emerald-500' : f.mastery >= 35 ? 'bg-amber-500' : 'bg-rose-500'
+                            }`}
+                            style={{ width: `${Math.max(6, f.mastery)}%` }}
+                          />
+                        </div>
+                        <span className="text-[11px] font-bold text-slate-600 w-9 text-right">{f.mastery}%</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Weak Topics Analysis */}
@@ -376,6 +458,13 @@ export default function ExamPreparationPage() {
                 )}
               </div>
 
+              <a
+                href="/api/v1/quiz/export"
+                className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer p-1"
+                title="Export quiz history as CSV"
+              >
+                <span className="material-symbols-outlined text-[18px]">download</span>
+              </a>
               <button
                 type="button"
                 onClick={handleRefreshStats}
@@ -493,6 +582,136 @@ export default function ExamPreparationPage() {
             </div>
           </div>
         </div>
+
+        {takingAssignment && (
+          <AssignmentTakeModal
+            detail={takingAssignment}
+            onClose={() => setTakingAssignment(null)}
+            onSubmitted={() => loadData()}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Take a faculty-assigned assessment inline: questions without answers,
+ * server-side grading on submit, one attempt only.
+ */
+function AssignmentTakeModal({
+  detail,
+  onClose,
+  onSubmitted,
+}: {
+  detail: any;
+  onClose: () => void;
+  onSubmitted: () => void;
+}) {
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const questions: any[] = detail.questions || [];
+
+  const submit = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await api.assignments.submit(detail.assignment.id, answers);
+      setResult(res);
+      onSubmitted();
+    } catch (err: any) {
+      setError(err.message || 'Submission failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 className="font-bold text-slate-800">{detail.assignment.title}</h3>
+            <p className="text-xs text-slate-500">
+              {detail.assignment.subject} · {detail.assignment.num_questions} questions
+              {detail.assignment.creator_name ? ` · by ${detail.assignment.creator_name}` : ''}
+            </p>
+          </div>
+          <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer">
+            <span className="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        {result ? (
+          <div className="p-10 text-center">
+            <div className={`text-5xl font-black mb-2 ${result.percentage >= 50 ? 'text-emerald-600' : 'text-amber-600'}`}>
+              {result.percentage}%
+            </div>
+            <p className="text-slate-600 mb-1">
+              You scored {result.score} out of {result.total_questions}
+            </p>
+            <p className="text-xs text-slate-400 mb-6">{result.message}</p>
+            <button
+              onClick={onClose}
+              className="px-6 py-2.5 bg-[#0d47a1] text-white rounded-xl text-sm font-bold hover:bg-blue-800 transition-colors cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              {questions.map((q: any, i: number) => (
+                <div key={q.id}>
+                  <p className="text-sm font-bold text-slate-800 mb-2">
+                    {i + 1}. {q.question}
+                  </p>
+                  <div className="space-y-1.5">
+                    {q.options.map((opt: any) => {
+                      const selected = answers[q.id] === opt.label;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => setAnswers((a) => ({ ...a, [q.id]: opt.label }))}
+                          className={`w-full text-left flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                            selected
+                              ? 'bg-blue-50/50 border-blue-500 ring-1 ring-blue-500/20'
+                              : 'bg-white border-slate-200 hover:border-blue-300'
+                          }`}
+                        >
+                          <span
+                            className={`w-6 h-6 shrink-0 rounded-lg flex items-center justify-center text-[11px] font-bold ${
+                              selected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {opt.label}
+                          </span>
+                          <span className="text-[13px] text-slate-700">{opt.text}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between">
+              <span className="text-xs text-slate-500">
+                {Object.keys(answers).length}/{questions.length} answered · one attempt only
+              </span>
+              <button
+                onClick={submit}
+                disabled={submitting || Object.keys(answers).length === 0}
+                className="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl text-sm font-bold transition-colors disabled:opacity-40 cursor-pointer"
+              >
+                {submitting ? 'Submitting…' : 'Submit Assessment'}
+              </button>
+            </div>
+            {error && <div className="px-6 pb-4 text-xs text-rose-600">{error}</div>}
+          </>
+        )}
       </div>
     </div>
   );

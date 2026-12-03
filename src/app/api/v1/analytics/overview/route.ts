@@ -40,8 +40,8 @@ export async function GET(req: NextRequest) {
     weekStart.setDate(weekStart.getDate() - 6);
     weekStart.setHours(0, 0, 0, 0);
 
-    // Run ALL independent queries in parallel (was 11 sequential → now 5 parallel)
-    const [totalQRes, totalSRes, atRiskRes, weakRes, weeklyRes] = await Promise.all([
+    // Run ALL independent queries in parallel (was 11 sequential → now 6 parallel)
+    const [totalQRes, totalSRes, atRiskRes, weakRes, weeklyRes, feedbackRes] = await Promise.all([
       query(`SELECT COUNT(*)::int as total FROM query_logs q WHERE 1=1${sc.sql};`, sc.params),
       query(`SELECT COUNT(*)::int as total FROM student_users s WHERE 1=1${ssc.sql};`, ssc.params),
       query(
@@ -75,6 +75,14 @@ export async function GET(req: NextRequest) {
          ORDER BY DATE(q.created_at);`,
         [weekStart.toISOString(), ...wsc.params]
       ),
+      query(
+        `SELECT
+           COUNT(*) FILTER (WHERE m.feedback = 'up')::int AS up,
+           COUNT(*) FILTER (WHERE m.feedback = 'down')::int AS down
+         FROM chat_messages m
+         WHERE m.role = 'assistant' AND m.feedback IS NOT NULL;`,
+        []
+      ).catch(() => ({ rows: [{ up: 0, down: 0 }] })),
     ]);
 
     const totalQueries = totalQRes.rows[0]?.total || 0;
@@ -109,6 +117,9 @@ export async function GET(req: NextRequest) {
       weeklyData.push({ date: displayDate, queries: countByDate.get(dateStr) || 0 });
     }
 
+    const feedback = feedbackRes.rows[0] || { up: 0, down: 0 };
+    const totalFeedback = (feedback.up || 0) + (feedback.down || 0);
+
     return NextResponse.json({
       total_queries: totalQueries,
       total_students: totalStudents,
@@ -116,6 +127,11 @@ export async function GET(req: NextRequest) {
       at_risk_count: atRiskStudents.length,
       weak_domains: weakDomains,
       weekly_data: weeklyData,
+      feedback: {
+        up: feedback.up || 0,
+        down: feedback.down || 0,
+        satisfaction: totalFeedback > 0 ? Math.round((feedback.up / totalFeedback) * 100) : null,
+      },
       scope_mode: scope.mode,
     });
   } catch (err: any) {

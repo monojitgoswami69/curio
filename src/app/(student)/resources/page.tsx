@@ -18,6 +18,8 @@ export default function ResourcesPage() {
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
 
   const [selectedPreviewDoc, setSelectedPreviewDoc] = useState<DocumentInfo | null>(null);
   const [isGeneratingQuizId, setIsGeneratingQuizId] = useState<string | null>(null);
@@ -35,12 +37,20 @@ export default function ResourcesPage() {
     return parts.length > 1 ? parts.pop()?.toUpperCase() : 'DOC';
   };
 
-  const loadDocs = async () => {
+  const loadDocs = async (targetPage = 1) => {
     setIsLoadingDocs(true);
     setDocError(null);
     try {
-      const data = await api.documents.list();
-      setDocuments(data.documents || []);
+      const data = await api.documents.list({ page: targetPage, pageSize: 50 });
+      const docs = data.documents || [];
+      // Page 1 replaces; later pages append without duplicating shifted rows
+      setDocuments((prev) => {
+        if (targetPage === 1) return docs;
+        const seen = new Set(prev.map((d) => d.document_id || d.id));
+        return [...prev, ...docs.filter((d) => !seen.has(d.document_id || d.id))];
+      });
+      setPage(targetPage);
+      setHasMore(Boolean(data.hasMore));
     } catch (err: any) {
       console.error('Failed to load documents:', err);
       setDocError('Failed to fetch documents. Please check your data source.');
@@ -452,6 +462,19 @@ export default function ResourcesPage() {
                 )}
               </section>
             ))}
+          </div>
+        )}
+
+        {/* Load more (server-side pagination) */}
+        {hasMore && !isLoadingDocs && Object.keys(groupedDocs).length > 0 && (
+          <div className="text-center pb-12">
+            <button
+              type="button"
+              onClick={() => loadDocs(page + 1)}
+              className="px-5 py-2 bg-white hover:bg-blue-50/60 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 hover:text-[#0d47a1] transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
+            >
+              Load more resources
+            </button>
           </div>
         )}
 

@@ -114,3 +114,115 @@ export function dashboardScopeClause(
   return { sql, params: [streams, scope.uid], nextIdx: startIdx + 2 };
 }
 
+/**
+ * Read access to a single document for dashboard users: admins see all;
+ * HODs see their streams (+ General/unscoped); faculty see documents whose
+ * scope matches an assignment, or that they uploaded themselves.
+ * Students are scope-checked separately by each route against their profile.
+ */
+export async function canAccessDocument(
+  user: TokenPayload,
+  documentId: string
+): Promise<boolean> {
+  if (user.role === 'admin') return true;
+  const scope = await resolveScope(user);
+  const streams = scope.hodStreams.length ? scope.hodStreams : ['__none__'];
+  const res = await query(
+    `SELECT 1 FROM documents d
+     WHERE d.id = $1 AND (
+       d.stream = ANY($2::text[]) OR d.stream = 'General' OR d.stream IS NULL
+       OR d.uploaded_by = $3::uuid
+       OR EXISTS (
+         SELECT 1 FROM faculty_assignments fa WHERE fa.user_id = $3
+           AND (d.stream = fa.stream OR d.stream = 'General' OR d.stream IS NULL)
+           AND (d.semester = fa.semester OR d.semester = 'General' OR d.semester IS NULL)
+           AND (d.section = fa.section OR d.section = 'General' OR d.section IS NULL)
+           AND (LOWER(d.subject) = LOWER(fa.subject) OR d.subject = 'General' OR d.subject IS NULL)
+       )
+     )
+     LIMIT 1;`,
+    [documentId, streams, scope.uid]
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+/**
+ * Manage (PATCH/DELETE) access: admins, the uploader, and HODs of the
+ * document's stream.
+ */
+export async function canManageDocument(
+  user: TokenPayload,
+  doc: { uploaded_by: string | null; stream: string | null }
+): Promise<boolean> {
+  if (user.role === 'admin') return true;
+  if (doc.uploaded_by && doc.uploaded_by === user.uid) return true;
+  if (user.role === 'hod') {
+    const scope = await resolveScope(user);
+    if (doc.stream && scope.hodStreams.some((s) => s.toLowerCase() === doc.stream!.toLowerCase())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Validate that a dashboard user may publish material into the given
+ * (stream, semester, section, subject) combination. Admins pass freely.
+ * HODs may upload anywhere in their streams; faculty only into their
+ * assignments. Returns { ok: false, detail } with a user-facing message.
+ */
+export async function validateUploadTarget(
+  user: TokenPayload,
+  target: { stream?: string | null; semester?: string | null; section?: string | null; subject?: string | null }
+): Promise<{ ok: boolean; detail?: string }> {
+  if (user.role === 'admin') return { ok: true };
+  const scope = await resolveScope(user);
+  if (scope.mode === 'all') return { ok: true };
+
+  const stream = target.stream;
+  if (!stream || stream === 'General') {
+    return { ok: false, detail: 'Please choose a specific stream you teach (General is admin-only).' };
+  }
+  const allowedStreams = new Set(
+    [...scope.hodStreams, ...scope.assignments.map((a) => a.stream)].map((s) => s.toLowerCase())
+  );
+  if (!allowedStreams.has(stream.toLowerCase())) {
+    return { ok: false, detail: `You are not assigned to the "${stream}" stream.` };
+  }
+  const isHod = scope.hodStreams.map((s) => s.toLowerCase()).includes(stream.toLowerCase());
+
+  if (target.semester && target.semester !== 'General' && !isHod) {
+    const allowed = new Set(
+      scope.assignments.filter((a) => a.stream.toLowerCase() === stream.toLowerCase()).map((a) => a.semester)
+    );
+    if (allowed.size > 0 && !allowed.has(target.semester)) {
+      return { ok: false, detail: `You are not assigned to semester ${target.semester} in stream ${stream}.` };
+    }
+  }
+  if (target.section && target.section !== 'General' && !isHod) {
+    const allowed = new Set(
+      scope.assignments
+        .filter((a) => a.stream.toLowerCase() === stream.toLowerCase() && (!target.semester || target.semester === 'General' || a.semester === target.semester))
+        .map((a) => a.section.toLowerCase())
+    );
+    if (allowed.size > 0 && !allowed.has(target.section.toLowerCase())) {
+      return { ok: false, detail: `You are not assigned to section "${target.section}" in ${stream} sem ${target.semester}.` };
+    }
+  }
+  if (target.subject && target.subject !== 'General' && !isHod) {
+    const allowed = new Set(
+      scope.assignments
+        .filter((a) =>
+          a.stream.toLowerCase() === stream.toLowerCase() &&
+          (!target.semester || target.semester === 'General' || a.semester === target.semester) &&
+          (!target.section || target.section === 'General' || a.section.toLowerCase() === target.section.toLowerCase())
+        )
+        .map((a) => a.subject.toLowerCase())
+    );
+    if (allowed.size > 0 && !allowed.has(target.subject.toLowerCase())) {
+      return { ok: false, detail: `You are not assigned to teach "${target.subject}" for this class.` };
+    }
+  }
+  return { ok: true };
+}
+

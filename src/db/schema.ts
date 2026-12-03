@@ -8,6 +8,7 @@ import {
   boolean,
   timestamp,
   jsonb,
+  real,
   vector,
   index,
   unique,
@@ -28,12 +29,17 @@ export const dashboardUsers = pgTable('dashboard_users', {
   stream: varchar('stream', { length: 100 }),
   department: varchar('department', { length: 100 }),
   organizationName: varchar('organization_name', { length: 255 }),
+  // Token revocation: bumped on logout/password change — JWTs carry the
+  // version and are rejected on mismatch.
+  tokenVersion: integer('token_version').default(0).notNull(),
+  resetTokenHash: varchar('reset_token_hash', { length: 128 }),
+  resetTokenExpires: timestamp('reset_token_expires', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });
 
 /**
- * 1b. HOD stream assignments — a user can be HOD of MULTIPLE streams.
+ * 2. Student Users (Auth + Academic Profile)
  */
 export const hodStreams = pgTable(
   'hod_streams',
@@ -92,6 +98,9 @@ export const studentUsers = pgTable('student_users', {
   sem: varchar('sem', { length: 20 }).notNull().default('1'),
   section: varchar('section', { length: 50 }),
   avatarUrl: varchar('avatar_url', { length: 500 }),
+  tokenVersion: integer('token_version').default(0).notNull(),
+  resetTokenHash: varchar('reset_token_hash', { length: 128 }),
+  resetTokenExpires: timestamp('reset_token_expires', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });
@@ -148,13 +157,14 @@ export const documentChunks = pgTable(
     section: varchar('section', { length: 50 }),
     subject: varchar('subject', { length: 200 }),
     module: varchar('module', { length: 200 }),
-    embedding: vector('embedding', { dimensions: 768 }),
+    // Local E5-small embeddings (written by optimized-worker, read by hybridRetrieval)
+    embeddingLocal: vector('embedding_local', { dimensions: 384 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
   (table) => [
     index('idx_chunks_metadata').on(table.stream, table.semester, table.section, table.subject),
     index('idx_chunks_doc_id').on(table.documentId, table.chunkIndex),
-    index('idx_chunks_embedding').using('hnsw', table.embedding.op('vector_cosine_ops')),
+    index('idx_chunks_embedding_local').using('hnsw', table.embeddingLocal.op('vector_cosine_ops')),
     index('idx_chunks_fts').using('gin', sql`to_tsvector('simple', ${table.rawContent})`),
   ]
 );
@@ -187,6 +197,8 @@ export const chatMessages = pgTable(
     role: varchar('role', { length: 20 }).notNull(),
     content: text('content').notNull(),
     sources: jsonb('sources'),
+    // Retrieval feedback: 'up' | 'down' (set via the thumbs UI on answers)
+    feedback: varchar('feedback', { length: 8 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
   (table) => [
@@ -281,10 +293,13 @@ export const queryLogs = pgTable(
     semester: varchar('semester', { length: 20 }),
     section: varchar('section', { length: 50 }),
     topChunkId: uuid('top_chunk_id').references(() => documentChunks.id, { onDelete: 'set null' }),
+    // Content Gap Radar: why the tutor had no grounded answer for this query
+    gapReason: varchar('gap_reason', { length: 20 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
   (table) => [
     index('idx_query_logs_analytics').on(table.stream, table.semester, table.section, table.subject, table.createdAt),
+    index('idx_query_logs_gap').on(table.gapReason, table.createdAt),
   ]
 );
 
@@ -333,6 +348,36 @@ export const auditLogs = pgTable(
   },
   (table) => [
     index('idx_audit_logs_time').on(table.createdAt.desc()),
+  ]
+);
+
+/**
+ * 11. Flashcards — SM-2 spaced-repetition cards generated from course material.
+ * EF/interval/repetitions/dueAt follow the SuperMemo-2 algorithm.
+ */
+export const flashcards = pgTable(
+  'flashcards',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .references(() => studentUsers.id, { onDelete: 'cascade' })
+      .notNull(),
+    subject: varchar('subject', { length: 200 }).notNull(),
+    front: text('front').notNull(),
+    back: text('back').notNull(),
+    sourceDocId: uuid('source_doc_id'),
+    sourcePage: integer('source_page'),
+    easinessFactor: real('easiness_factor').default(2.5).notNull(),
+    intervalDays: integer('interval_days').default(0).notNull(),
+    repetitions: integer('repetitions').default(0).notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }).defaultNow().notNull(),
+    lastReviewedAt: timestamp('last_reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    index('idx_flashcards_user_due').on(table.userId, table.dueAt),
+    index('idx_flashcards_user_subject').on(table.userId, table.subject),
   ]
 );
 
@@ -418,3 +463,146 @@ export const chatMessagesRelations = relations(chatMessages, ({ one }) => ({
     references: [chatSessions.id],
   }),
 }));
+
+/**
+ * 12. Concept mastery — per (student, subject) knowledge state, updated by a
+ * Bayesian Knowledge Tracing-style transition on every quiz answer and
+ * flashcard review. Powers focus-area recommendations and mastery rings.
+ */
+export const conceptMastery = pgTable(
+  'concept_mastery',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .references(() => studentUsers.id, { onDelete: 'cascade' })
+      .notNull(),
+    subject: varchar('subject', { length: 200 }).notNull(),
+    pKnown: real('p_known').default(0.15).notNull(),
+    attempts: integer('attempts').default(0).notNull(),
+    correctCount: integer('correct_count').default(0).notNull(),
+    lastOutcome: varchar('last_outcome', { length: 12 }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    unique('concept_mastery_user_subject_key').on(table.userId, table.subject),
+    index('idx_mastery_user_pknown').on(table.userId, table.pKnown),
+  ]
+);
+
+/**
+ * 13. Document concepts — key terms/definitions extracted by the worker's
+ * LLM pass during ingestion. Powers per-document glossaries and gives the
+ * mastery model human-readable anchors.
+ */
+export const documentConcepts = pgTable(
+  'document_concepts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    documentId: uuid('document_id')
+      .references(() => documents.id, { onDelete: 'cascade' })
+      .notNull(),
+    term: varchar('term', { length: 200 }).notNull(),
+    definition: text('definition'),
+    page: integer('page'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [index('idx_doc_concepts_document').on(table.documentId)]
+);
+
+/**
+ * 14. Student highlights — passages saved from the reading view; can be
+ * converted into flashcards with one click.
+ */
+export const highlights = pgTable(
+  'highlights',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .references(() => studentUsers.id, { onDelete: 'cascade' })
+      .notNull(),
+    documentId: uuid('document_id')
+      .references(() => documents.id, { onDelete: 'cascade' })
+      .notNull(),
+    chunkId: uuid('chunk_id').references(() => documentChunks.id, { onDelete: 'set null' }),
+    page: integer('page'),
+    text: text('text').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    index('idx_highlights_user').on(table.userId, table.createdAt),
+    index('idx_highlights_document').on(table.documentId),
+  ]
+);
+
+/**
+ * 15. Faculty-authored assignments — a teacher composes (or AI-generates and
+ * reviews) a question set targeted at one stream/semester/section, students
+ * take it, and it is graded server-side. Faculty see per-question stats.
+ */
+export const assignments = pgTable(
+  'assignments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    createdBy: uuid('created_by')
+      .references(() => dashboardUsers.id, { onDelete: 'cascade' })
+      .notNull(),
+    title: varchar('title', { length: 255 }).notNull(),
+    description: text('description'),
+    subject: varchar('subject', { length: 200 }).notNull(),
+    stream: varchar('stream', { length: 100 }).notNull(),
+    semester: varchar('semester', { length: 20 }).notNull(),
+    section: varchar('section', { length: 50 }).notNull(),
+    questions: jsonb('questions').notNull(),
+    numQuestions: integer('num_questions').notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }),
+    status: varchar('status', { length: 20 }).default('active').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    index('idx_assignments_created_by').on(table.createdBy, table.createdAt),
+    index('idx_assignments_scope').on(table.stream, table.semester, table.section, table.subject),
+  ]
+);
+
+/**
+ * 16. Notifications — in-app alerts (assignment published, ingestion
+ * finished/failed) shown in the bell menus.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .references(() => studentUsers.id, { onDelete: 'cascade' })
+      .notNull(),
+    type: varchar('type', { length: 30 }).notNull(),
+    title: varchar('title', { length: 255 }).notNull(),
+    body: text('body'),
+    link: varchar('link', { length: 255 }),
+    read: boolean('read').default(false).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [index('idx_notifications_user').on(table.userId, table.createdAt)]
+);
+
+export const assignmentSubmissions = pgTable(
+  'assignment_submissions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    assignmentId: uuid('assignment_id')
+      .references(() => assignments.id, { onDelete: 'cascade' })
+      .notNull(),
+    userId: uuid('user_id')
+      .references(() => studentUsers.id, { onDelete: 'cascade' })
+      .notNull(),
+    answers: jsonb('answers').notNull(),
+    score: integer('score').notNull(),
+    percentage: integer('percentage').notNull(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    unique('assignment_submissions_unique_attempt').on(table.assignmentId, table.userId),
+    index('idx_assignment_submissions_assignment').on(table.assignmentId),
+  ]
+);

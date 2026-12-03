@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
+import { canAccessDocument } from '@/lib/server/analyticsScope';
 import { getStorageDownloadUrl } from '@/lib/server/storage';
 
 export async function GET(
@@ -27,7 +28,12 @@ export async function GET(
     // Scope check: students can only download documents in their scope
     if (user.scope === 'student') {
       const profileRes = await query('SELECT stream, sem, section FROM student_users WHERE id = $1;', [user.uid]).catch(() => ({ rows: [], rowCount: 0 }));
-      if (profileRes.rowCount && profileRes.rowCount > 0) {
+      if (!profileRes.rowCount) {
+        // Fail closed: a student token whose profile row is gone (deleted or
+        // reseeded account) must not bypass the scope check.
+        return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
+      }
+      if (profileRes.rowCount > 0) {
         const p = profileRes.rows[0] as any;
         const doc = docRes.rows[0] as any;
         const streamOk = !doc.stream || doc.stream === 'General' || doc.stream.toLowerCase() === (p.stream || '').toLowerCase();
@@ -36,6 +42,14 @@ export async function GET(
         if (!streamOk || !semOk || !secOk) {
           return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
         }
+      }
+    }
+
+    // Dashboard role scoping: admins see all; hod/faculty only within their scope
+    if (user.scope === 'dashboard' && user.role !== 'admin') {
+      const allowed = await canAccessDocument(user, documentId);
+      if (!allowed) {
+        return NextResponse.json({ detail: 'Access denied for this material.' }, { status: 403 });
       }
     }
 

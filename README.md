@@ -107,7 +107,6 @@ siksha-saathi/
 │
 ├── db-scripts/                   # Database management scripts
 ├── drizzle/                      # Drizzle ORM migrations
-├── scripts/                      # Utility scripts
 ├── docker-compose.yml            # Multi-container Docker Compose orchestration
 └── architecture.md               # Detailed architecture documentation
 ```
@@ -153,8 +152,14 @@ npm run docker:down
 
 - **Next.js Web UI**: [http://localhost:3000](http://localhost:3000)
 - **Embedding & Reranker Service**: [http://localhost:8100/health](http://localhost:8100/health)
-- **PostgreSQL Database**: `localhost:5432` (`siksha_saathi`)
-- **Default Admin Login**: `admin@sikshasaathi.in` / `admin123`
+- **PostgreSQL Database**: `localhost:5432` (`siksha_saathi`, bound to localhost only)
+
+**Admin account:** the `db-init` container migrates + seeds the database on startup
+(idempotent; non-destructive journal-based migrations). Set `SEED_ADMIN_EMAIL` /
+`SEED_ADMIN_PASSWORD` in `.env.local` to control the credentials. If
+`SEED_ADMIN_PASSWORD` is unset, a **one-time random password is printed once** to
+`docker compose logs db-init` — copy it from there (it is never stored in plaintext,
+and an existing admin's password is never silently reset by re-seeding).
 
 ---
 
@@ -210,7 +215,7 @@ GEMINI_API_KEY=...
 GEMINI_MODEL=gemini-3.5-flash-lite
 JWT_SECRET=...
 SEED_ADMIN_EMAIL=admin@sikshasaathi.in
-SEED_ADMIN_PASSWORD=admin123
+# SEED_ADMIN_PASSWORD=your-chosen-admin-password (leave unset for a one-time random password)
 # Cloudflare R2 / Google OAuth ...
 ```
 

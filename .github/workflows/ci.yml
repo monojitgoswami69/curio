@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: |
+          cat > .env.local <<'ENV'
+          JWT_SECRET=ci-test-secret-not-for-production
+          ENV
+          node --env-file=.env.local node_modules/.bin/tsx --test tests/*.test.ts
+
+      - name: Production build
+        run: npx next build
+
+      - name: Docker Compose validation
+        run: docker compose config --quiet

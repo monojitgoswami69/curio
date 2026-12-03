@@ -4,7 +4,8 @@ services:
     container_name: siksha-postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      # Localhost-only: default credentials must not be reachable from the LAN
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -29,12 +30,9 @@ services:
     container_name: siksha-embedding-service
     restart: unless-stopped
     ports:
-      - "8100:8100"
-    env_file:
-      - path: .env.local
-        required: false
-      - path: .env
-        required: false
+      # Localhost-only: the model API has no auth and is only consumed by the
+      # web app and worker over the compose network
+      - "127.0.0.1:8100:8100"
     environment:
       EMBEDDING_HOST: 0.0.0.0
       EMBEDDING_PORT: 8100
@@ -76,7 +74,35 @@ services:
         condition: service_healthy
       embedding-service:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     mem_limit: 1024m
+    networks:
+      - siksha_network
+
+  # One-shot schema sync + seed — mirrors `npm run db:setup`. `drizzle-kit push`
+  # reconciles the database with src/db/schema.ts (creates everything on a
+  # fresh volume; reconciles drift on existing ones). On a FRESH volume without
+  # SEED_ADMIN_PASSWORD set, the one-time admin password is printed to
+  # `docker compose logs db-init`. Idempotent on subsequent runs.
+  db-init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: siksha-db-init
+    restart: "no"
+    env_file:
+      - path: .env.local
+        required: false
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/siksha_saathi
+    entrypoint: ["sh", "-c", "node db-scripts/ensure-extensions.mjs && npx drizzle-kit push --force && node db-scripts/seed.mjs && node db-scripts/validate.mjs"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
     networks:
       - siksha_network
 
@@ -108,6 +134,8 @@ services:
         condition: service_healthy
       embedding-service:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     mem_limit: 768m
     networks:
       - siksha_network

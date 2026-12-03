@@ -19,6 +19,9 @@ import {
   GraduationCap,
   UserCog,
   UserCheck,
+  ScrollText,
+  ClipboardList,
+  Workflow,
 } from 'lucide-react';
 
 const navItems = [
@@ -97,6 +100,27 @@ const navItems = [
     label: 'Manage Curriculum',
     path: '/admin/manage-curriculum',
     icon: Library,
+    roles: ['admin'],
+  },
+  {
+    id: 'assignments',
+    label: 'Assignments',
+    path: '/admin/assignments',
+    icon: ClipboardList,
+    roles: ['admin', 'hod', 'faculty'],
+  },
+  {
+    id: 'jobs',
+    label: 'Ingestion Jobs',
+    path: '/admin/jobs',
+    icon: Workflow,
+    roles: ['admin', 'hod'],
+  },
+  {
+    id: 'audit-logs',
+    label: 'Audit Trail',
+    path: '/admin/audit-logs',
+    icon: ScrollText,
     roles: ['admin'],
   },
 ];

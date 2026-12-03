@@ -13,6 +13,7 @@ import {
   RefreshCw,
   KeyRound,
   ChevronDown,
+  Download,
 } from 'lucide-react';
 import { formatDate } from '@/lib/client/utils';
 
@@ -113,10 +114,10 @@ export default function StudentsPage() {
   };
 
   const handleResetStudent = async (uid: string) => {
-    if (!confirm('Reset this student\u2019s password to the default (student123)?')) return;
+    if (!confirm('Reset this student\u2019s password to the configured default (DEFAULT_STUDENT_PASSWORD)?')) return;
     try {
       await api.admin.resetStudentPassword(uid);
-      showSuccess('Password reset to student123');
+      showSuccess('Password reset to the configured default');
     } catch (err: any) {
       showError(err.message || 'Reset failed');
     }
@@ -155,6 +156,14 @@ export default function StudentsPage() {
             <UserPlus className="w-4 h-4" />
             <span>Bulk Enroll Students</span>
           </button>
+          <a
+            href="/api/v1/students/export"
+            className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-xl text-xs font-semibold text-neutral-700 hover:text-neutral-900 transition-all shadow-sm cursor-pointer"
+            title="Download the student directory as CSV (respects your scope)"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export CSV</span>
+          </a>
           <button
             onClick={loadStudents}
             className="p-2.5 bg-white hover:bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 hover:text-neutral-900 transition-colors shadow-sm"
@@ -247,7 +256,7 @@ export default function StudentsPage() {
                       <button
                         onClick={() => handleResetStudent(st.uid)}
                         className="p-1.5 hover:bg-amber-50 text-neutral-400 hover:text-amber-600 rounded-lg transition-colors"
-                        title="Reset password to student123"
+                        title="Reset password to the configured default"
                       >
                         <KeyRound className="w-4 h-4" />
                       </button>
@@ -289,14 +298,14 @@ export default function StudentsPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 uppercase tracking-wider mb-1.5">
-                  Initial Password <span className="text-neutral-400 normal-case font-normal">(optional — defaults to student123)</span>
+                  Initial Password <span className="text-neutral-400 normal-case font-normal">(optional — uses DEFAULT_STUDENT_PASSWORD)</span>
                 </label>
                 <input
                   type="text"
-                  minLength={6}
+                  minLength={8}
                   value={enrollPassword}
                   onChange={(e) => setEnrollPassword(e.target.value)}
-                  placeholder="student123"
+                  placeholder="Initial password (min 8 chars)"
                   className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs text-neutral-900 font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
                 />
                 <p className="text-[10px] text-neutral-500 mt-1">Students can change this after first login.</p>
@@ -367,8 +376,8 @@ export default function StudentsPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="student123 (default)"
-                    minLength={6}
+                    placeholder="Initial password (min 8 chars)"
+                    minLength={8}
                     value={addForm.password}
                     onChange={(e) => setAddForm({ ...addForm, password: e.target.value })}
                     className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs text-neutral-900 font-mono focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none"

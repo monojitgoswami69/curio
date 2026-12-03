@@ -16,13 +16,15 @@ export async function POST(
 
     const { uid } = await params;
     const body = await req.json().catch(() => ({}));
-    // Default to admin123 if no password provided (quick "reset to default").
-    const newPassword =
-      (body?.password && String(body.password).trim()) || 'admin123';
+    // An explicit password is required — no hardcoded default for staff accounts.
+    const newPassword = body?.password && String(body.password).trim();
 
-    if (newPassword.length < 6) {
+    if (!newPassword) {
+      return NextResponse.json({ detail: 'A new password is required.' }, { status: 400 });
+    }
+    if (newPassword.length < 8) {
       return NextResponse.json(
-        { detail: 'New password must be at least 6 characters.' },
+        { detail: 'New password must be at least 8 characters.' },
         { status: 400 }
       );
     }
@@ -34,7 +36,7 @@ export async function POST(
 
     const passwordHash = await hashPassword(newPassword);
     await query(
-      'UPDATE dashboard_users SET password_hash = $1, updated_at = NOW() WHERE id = $2;',
+      'UPDATE dashboard_users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1, updated_at = NOW() WHERE id = $2;',
       [passwordHash, uid]
     );
 

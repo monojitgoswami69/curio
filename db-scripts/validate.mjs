@@ -77,18 +77,13 @@ async function validate() {
     console.log(`   Latency:  ${latency}ms`);
     console.log(`   Version:  ${verRes.rows[0].version.split(',')[0]}\n`);
 
-    // 2. Extensions Check
+    // 2. Extensions Check (uuid-ossp is no longer required — gen_random_uuid()
+    // is builtin since PG13; only pgvector matters)
     console.log('📦 PostgreSQL Extensions:');
     const extRes = await client.query(
-      "SELECT extname, extversion FROM pg_extension WHERE extname IN ('uuid-ossp', 'vector');"
+      "SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';"
     );
     const installedExts = new Map(extRes.rows.map((r) => [r.extname, r.extversion]));
-
-    if (installedExts.has('uuid-ossp')) {
-      console.log(`   ✅ uuid-ossp (v${installedExts.get('uuid-ossp')})`);
-    } else {
-      console.log('   ⚠️ uuid-ossp: NOT installed');
-    }
 
     if (installedExts.has('vector')) {
       console.log(`   ✅ vector (pgvector v${installedExts.get('vector')})`);
@@ -107,6 +102,13 @@ async function validate() {
       'chat_sessions',
       'chat_messages',
       'quiz_results',
+      'quizzes',
+      'flashcards',
+      'assignments',
+      'assignment_submissions',
+      'concept_mastery',
+      'document_concepts',
+      'highlights',
       'curriculum',
       'query_logs',
       'query_citations',
@@ -143,9 +145,9 @@ async function validate() {
       ORDER BY tablename, indexname;
     `);
 
-    const hnswIndex = indexRes.rows.find((i) => i.indexname === 'idx_chunks_embedding');
+    const hnswIndex = indexRes.rows.find((i) => i.indexname === 'idx_chunks_embedding_local');
     if (hnswIndex) {
-      console.log('   ✅ HNSW Vector Index (idx_chunks_embedding) is ACTIVE');
+      console.log('   ✅ HNSW Vector Index (idx_chunks_embedding_local) is ACTIVE');
     } else {
       console.log('   ℹ️ HNSW Vector Index not present (B-tree / Exact vector scan active)');
     }

@@ -120,6 +120,7 @@ export default function AddDocumentPage() {
     if (files.length === 0) return;
     setUploading(true);
 
+    let succeeded = 0;
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       setUploadProgress(`Processing ${i + 1}/${files.length}: ${file.name} (Extracting & OCR)...`);
@@ -135,13 +136,22 @@ export default function AddDocumentPage() {
         formData.append('module', module);
 
         await api.documents.ingest(formData);
+        succeeded++;
       } catch (err: any) {
         showError(`Failed to ingest ${file.name}: ${err.message}`);
       }
     }
 
     setUploading(false);
-    showSuccess(`Successfully ingested ${files.length} document(s) with Gemini Embeddings into pgvector!`);
+    if (succeeded === 0) {
+      showError('No documents were ingested. Check the errors above and retry.');
+      return;
+    }
+    if (succeeded < files.length) {
+      showSuccess(`${succeeded}/${files.length} document(s) queued for indexing. Failures are listed above.`);
+    } else {
+      showSuccess(`Successfully queued ${files.length} document(s) for indexing!`);
+    }
     router.push('/admin/knowledge-base');
   };
 
@@ -264,7 +274,7 @@ export default function AddDocumentPage() {
           <input
             type="file"
             multiple
-            accept=".pdf,.docx,.doc,.pptx,.md,.markdown,.txt,.png,.jpg,.jpeg"
+            accept=".pdf,.docx,.pptx,.md,.markdown,.txt,.png,.jpg,.jpeg"
             onChange={handleFileChange}
             className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
           />

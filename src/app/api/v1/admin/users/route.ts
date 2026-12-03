@@ -99,9 +99,9 @@ export async function POST(req: NextRequest) {
     const { email, password, displayName, role, department, organizationName, hodStreams, facultyAssignments } = body;
 
     const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail || !password || String(password).length < 6) {
+    if (!cleanEmail || !password || String(password).length < 8) {
       return NextResponse.json(
-        { detail: 'Email and a password (min 6 chars) are required.' },
+        { detail: 'Email and a password (min 8 chars) are required.' },
         { status: 400 }
       );
     }

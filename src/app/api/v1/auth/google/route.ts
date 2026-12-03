@@ -8,6 +8,7 @@ import {
   getCookieOptions,
 } from '@/lib/server/auth';
 import { logAudit } from '@/lib/server/audit';
+import { checkRateLimit, clientIp } from '@/lib/server/rateLimit';
 
 /**
  * Google OAuth login for BOTH students and dashboard users.
@@ -18,6 +19,13 @@ import { logAudit } from '@/lib/server/audit';
  */
 export async function POST(req: NextRequest) {
   try {
+    if (!checkRateLimit(`login:google:${clientIp(req)}`, 20, 5 * 60 * 1000).allowed) {
+      return NextResponse.json(
+        { detail: 'Too many login attempts. Please try again in a few minutes.' },
+        { status: 429, headers: { 'Retry-After': '300' } }
+      );
+    }
+
     const body = await req.json();
     const { idToken, accessToken, scope } = body;
 
@@ -88,6 +96,7 @@ export async function POST(req: NextRequest) {
         role: du.role,
         scope: 'dashboard',
         displayName: du.display_name,
+        tokenVersion: du.token_version ?? 0,
       });
 
       await logAudit({
@@ -106,9 +115,6 @@ export async function POST(req: NextRequest) {
         display_name: du.display_name,
         avatar_url: du.avatar_url || picture,
         scope: 'dashboard',
-        access_token: token,
-        token,
-        token_type: 'bearer',
       });
       response.cookies.set(ADMIN_COOKIE_NAME, token, getCookieOptions());
       return response;
@@ -139,6 +145,7 @@ export async function POST(req: NextRequest) {
       role: 'student',
       scope: 'student',
       displayName: student.display_name,
+      tokenVersion: student.token_version ?? 0,
     });
 
     const response = NextResponse.json({
@@ -152,9 +159,6 @@ export async function POST(req: NextRequest) {
       section: student.section,
       roll: student.roll || student.roll_number || '',
       role: 'student',
-      access_token: token,
-      token,
-      token_type: 'bearer',
     });
     response.cookies.set(STUDENT_COOKIE_NAME, token, getCookieOptions());
     return response;

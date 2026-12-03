@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, requireRole } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { logAudit } from '@/lib/server/audit';
+import { deleteStorageFile } from '@/lib/server/storage';
 import { invalidateFilterCache } from '@/app/api/v1/filters/route';
 
 export async function POST(req: NextRequest) {
@@ -29,6 +30,20 @@ export async function POST(req: NextRequest) {
       .map((s: any) => (typeof s === 'string' ? s : s.name || s.title || '').toString())
       .filter((s: string) => !newSubjectsLower.map((x: string) => x.toLowerCase()).includes(s.toLowerCase()));
 
+    // Destructive-prune guard: a subject RENAME looks identical to a remove+add
+    // and would silently delete every document tied to the old name. Require
+    // explicit confirmation before anything is deleted.
+    if (removed.length > 0 && body.confirm_prune !== true) {
+      return NextResponse.json(
+        {
+          detail: `Removing subject(s) [${removed.join(', ')}] for ${cleanStream} sem ${cleanSem} will permanently delete their documents and chunks. Re-send with confirm_prune: true to proceed.`,
+          removed_subjects: removed,
+          requires_confirm_prune: true,
+        },
+        { status: 409 }
+      );
+    }
+
     // Upsert curriculum (subjects + sections).
     await query(
       `INSERT INTO curriculum (stream, semester, subjects, sections, updated_at, updated_by)
@@ -46,10 +61,19 @@ export async function POST(req: NextRequest) {
         `DELETE FROM documents
          WHERE stream = $1 AND semester = $2
            AND LOWER(subject) = ANY($3::text[])
-         RETURNING id;`,
+         RETURNING id, file_key, storage_provider;`,
         [cleanStream, cleanSem, removed.map((s) => s.toLowerCase())]
       );
       prunedCount = delRes.rowCount || 0;
+
+      // Best-effort storage cleanup for the pruned originals
+      for (const d of delRes.rows as any[]) {
+        if (d.file_key) {
+          try {
+            await deleteStorageFile({ fileKey: d.file_key, provider: d.storage_provider || 'local' });
+          } catch {}
+        }
+      }
     }
 
     invalidateFilterCache();
@@ -91,6 +115,12 @@ export async function DELETE(req: NextRequest) {
     const semester = searchParams.get('semester');
     if (!stream || !semester) {
       return NextResponse.json({ detail: 'stream and semester query params required' }, { status: 400 });
+    }
+    if (searchParams.get('confirm') !== 'true') {
+      return NextResponse.json(
+        { detail: 'This permanently deletes the curriculum row and all its documents. Re-send with ?confirm=true.' },
+        { status: 409 }
+      );
     }
     const cleanStream = stream.toLowerCase();
     const cleanSem = semester.toString();

@@ -6,18 +6,78 @@ import remarkGfm from 'remark-gfm';
 import { ChatMessage, DocumentInfo } from '@/types';
 import { api } from '@/lib/client/api';
 import { FilePreview } from '@/components/student/FilePreview';
-import { FileText, ExternalLink, Link } from 'lucide-react';
+import { FileText, ExternalLink, Link, Copy, Check, RefreshCw, ThumbsUp, ThumbsDown, Volume2, Square } from 'lucide-react';
 
 interface ChatAreaProps {
   messages: ChatMessage[];
   isStreaming?: boolean;
   userName?: string | null;
   userEmail?: string | null;
+  onRegenerate?: () => void;
+  hasOlder?: boolean;
+  onLoadOlder?: () => void;
 }
 
-export function ChatArea({ messages, isStreaming, userName, userEmail }: ChatAreaProps) {
+export function ChatArea({ messages, isStreaming, userName, userEmail, onRegenerate, hasOlder, onLoadOlder }: ChatAreaProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const [ratedIdx, setRatedIdx] = useState<Record<number, 'up' | 'down'>>({});
+
+  const handleCopy = async (idx: number, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx((c) => (c === idx ? null : c)), 1500);
+    } catch {}
+  };
+
+  // Read a bot message aloud with the browser's TTS engine (Web Speech API).
+  const stripForSpeech = (md: string) =>
+    md
+      .replace(/\[\[?#?\d+\]#?\]?/g, '')
+      .replace(/```[\s\S]*?```/g, ' code block. ')
+      .replace(/[*_#>`~|]/g, '')
+      .replace(/\[(.*?)\]\(.*?\)/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const stopSpeaking = () => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingIdx(null);
+  };
+
+  const handleSpeak = (idx: number, content: string) => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    if (speakingIdx === idx) {
+      stopSpeaking();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(stripForSpeech(content).slice(0, 4000));
+    utter.rate = 1;
+    utter.onend = () => setSpeakingIdx((s) => (s === idx ? null : s));
+    utter.onerror = () => setSpeakingIdx(null);
+    setSpeakingIdx(idx);
+    window.speechSynthesis.speak(utter);
+  };
+
+  const handleFeedback = async (idx: number, msg: ChatMessage, value: 'up' | 'down') => {
+    if (!msg.id || ratedIdx[idx]) return;
+    setRatedIdx((r) => ({ ...r, [idx]: value }));
+    try {
+      await api.feedback.send(msg.id, value);
+    } catch {
+      setRatedIdx((r) => {
+        const n = { ...r };
+        delete n[idx];
+        return n;
+      });
+    }
+  };
 
   const [previewDoc, setPreviewDoc] = useState<DocumentInfo | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -27,6 +87,7 @@ export function ChatArea({ messages, isStreaming, userName, userEmail }: ChatAre
     paragraph_id?: string;
     chunk_type?: string;
     page?: number;
+    chunk_id?: string;
   } | null>(null);
 
   const isNearBottom = () => {
@@ -93,6 +154,7 @@ export function ChatArea({ messages, isStreaming, userName, userEmail }: ChatAre
           paragraph_id: res.chunk?.paragraph_id,
           chunk_type: res.chunk?.chunk_type,
           page: res.chunk?.page_start || src.page,
+          chunk_id: chunkId,
         });
       } catch {
         // Fall back to plain preview fetch
@@ -136,6 +198,7 @@ export function ChatArea({ messages, isStreaming, userName, userEmail }: ChatAre
           paragraph_id: res.chunk?.paragraph_id,
           chunk_type: res.chunk?.chunk_type,
           page: res.chunk?.page_start || src.page,
+          chunk_id: chunkId,
         });
       } catch {
         try {
@@ -239,6 +302,15 @@ export function ChatArea({ messages, isStreaming, userName, userEmail }: ChatAre
         className="flex-1 px-4 md:px-8 py-6 overflow-y-auto overflow-x-hidden w-full mb-32 flex flex-col items-center font-chat"
       >
         <div className="w-full max-w-3xl flex flex-col">
+          {hasOlder && onLoadOlder && (
+            <button
+              type="button"
+              onClick={onLoadOlder}
+              className="mx-auto mb-4 px-4 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:border-slate-300 transition-colors cursor-pointer shadow-sm"
+            >
+              Load earlier messages
+            </button>
+          )}
           {messages.map((msg, idx) => {
             const isBot = (msg.role as string) !== 'user';
             const isLastBot = isBot && idx === messages.length - 1;
@@ -249,7 +321,7 @@ export function ChatArea({ messages, isStreaming, userName, userEmail }: ChatAre
             const exactSources = isBot ? getExactSources(msg.content, msg.sources || []) : [];
 
             return (
-              <div key={idx} className="flex flex-col w-full">
+              <div key={idx} className="group/msg flex flex-col w-full">
                 <div
                   className={`w-full flex items-start gap-4 md:gap-6 ${
                     idx > 0 && !isBot ? 'mt-8' : 'mt-0'
@@ -390,6 +462,68 @@ export function ChatArea({ messages, isStreaming, userName, userEmail }: ChatAre
                               </div>
                             )}
                           </>
+                        )}
+                      </div>
+                    )}
+                    {/* Message actions: copy, read aloud, feedback, regenerate */}
+                    {!isStreamingThis && (
+                      <div className="mt-1.5 flex items-center gap-1 opacity-0 group-hover/msg:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(idx, msg.content)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100/80 transition-colors cursor-pointer"
+                          title="Copy message"
+                        >
+                          {copiedIdx === idx ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                        {isBot && (
+                          <button
+                            type="button"
+                            onClick={() => handleSpeak(idx, msg.content)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100/80 transition-colors cursor-pointer"
+                            title={speakingIdx === idx ? 'Stop reading' : 'Read aloud'}
+                          >
+                            {speakingIdx === idx ? <Square className="w-3.5 h-3.5 text-[#0d47a1]" /> : <Volume2 className="w-3.5 h-3.5" />}
+                          </button>
+                        )}
+                        {isBot && msg.id && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleFeedback(idx, msg, 'up')}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                ratedIdx[idx] === 'up'
+                                  ? 'text-emerald-600 bg-emerald-50'
+                                  : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100/80'
+                              }`}
+                              title="Helpful answer"
+                            >
+                              <ThumbsUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleFeedback(idx, msg, 'down')}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                ratedIdx[idx] === 'down'
+                                  ? 'text-rose-600 bg-rose-50'
+                                  : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100/80'
+                              }`}
+                              title="Not helpful"
+                            >
+                              <ThumbsDown className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                        {isBot && onRegenerate && isLastBot && (
+                          <button
+                            type="button"
+                            onClick={onRegenerate}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100/80 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            title="Regenerate this answer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span className="text-[11px] font-semibold">Regenerate</span>
+                          </button>
                         )}
                       </div>
                     )}

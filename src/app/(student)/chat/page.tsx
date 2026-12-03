@@ -13,7 +13,9 @@ function ChatContent() {
   const documentId = searchParams?.get('document_id') || undefined;
 
   const { user, profile } = useStudentAuth();
-  const { chats, currentChatId, isStreaming, handleSendMessage } = useChat();
+  const { chats, currentChatId, isStreaming, handleSendMessage, handleRegenerate, loadOlderMessages } = useChat();
+
+  const currentChatObj = chats.find((c) => c.id === currentChatId);
 
   const currentChat = chats.find((c) => c.id === currentChatId);
   const currentMessages = currentChat?.messages || [];
@@ -26,6 +28,9 @@ function ChatContent() {
         isStreaming={isStreaming}
         userName={profile?.name || user?.displayName || 'Student'}
         userEmail={user?.email}
+        onRegenerate={handleRegenerate}
+        hasOlder={currentChatObj?.hasOlder}
+        onLoadOlder={() => currentChatId && loadOlderMessages(currentChatId)}
       />
       <ChatInput
         onSendMessage={(text, filter) =>

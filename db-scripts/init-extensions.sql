@@ -1,3 +1,3 @@
 -- PostgreSQL Extensions for Siksha Saathi
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- (uuid-ossp is NOT needed: schema UUIDs use gen_random_uuid(), builtin since PG13)
 CREATE EXTENSION IF NOT EXISTS vector;
