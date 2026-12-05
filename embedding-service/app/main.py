@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import logging
 import time
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from .config import Settings
 from .auth import require_embedding_api_key
@@ -60,6 +62,28 @@ logging.getLogger("uvicorn.access").addFilter(EndpointFilter())
 settings = Settings()
 cache = EmbeddingCache(max_size=settings.cache_max_size)
 _total_requests = 0
+# Keep CPU inference bounded while leaving the ASGI event loop free to answer
+# health checks. The admission limit includes active work and queued requests.
+_INFERENCE_SLOTS = asyncio.Semaphore(2)
+_INFERENCE_ADMISSION = asyncio.Semaphore(16)
+
+
+async def _run_bounded_inference(func, *args, **kwargs):
+    """Run blocking model work off-loop with a bounded, non-blocking queue."""
+    try:
+        await asyncio.wait_for(_INFERENCE_ADMISSION.acquire(), timeout=0.05)
+    except TimeoutError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Embedding service is at capacity; retry shortly",
+            headers={"Retry-After": "2"},
+        ) from exc
+
+    try:
+        async with _INFERENCE_SLOTS:
+            return await run_in_threadpool(func, *args, **kwargs)
+    finally:
+        _INFERENCE_ADMISSION.release()
 
 
 @asynccontextmanager
@@ -153,7 +177,7 @@ async def embed(
             )
 
     t0 = time.perf_counter()
-    vec = encode_single(req.text, is_query=req.is_query)
+    vec = await _run_bounded_inference(encode_single, req.text, is_query=req.is_query)
     latency = (time.perf_counter() - t0) * 1000
 
     embedding = vec.tolist()
@@ -193,7 +217,9 @@ async def embed_batch(
         raise HTTPException(status_code=503, detail="Model not ready")
 
     t0 = time.perf_counter()
-    vecs = encode_texts(req.texts, is_query=req.is_query, batch_size=settings.batch_size)
+    vecs = await _run_bounded_inference(
+        encode_texts, req.texts, is_query=req.is_query, batch_size=settings.batch_size
+    )
     latency = (time.perf_counter() - t0) * 1000
 
     embeddings = [v.tolist() for v in vecs]
@@ -224,7 +250,9 @@ async def rerank(req: RerankRequest):
         )
 
     t0 = time.perf_counter()
-    results = rerank_documents(req.query, req.documents, top_k=req.top_k)
+    results = await _run_bounded_inference(
+        rerank_documents, req.query, req.documents, top_k=req.top_k
+    )
     latency = (time.perf_counter() - t0) * 1000
 
     info = get_reranker_info()

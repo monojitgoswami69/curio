@@ -1,6 +1,6 @@
 # Deploy only Curio’s embedding service to Render
 
-The repository includes a root-level `render.yaml` Blueprint that creates only the `curio-embedding` web service. It uses the Dockerfile in this directory, the Free plan (512 MB RAM), `intfloat/e5-small-v2`, a batch size of 4, a 64-entry query cache, and no reranker.
+The repository includes a root-level `render.yaml` Blueprint that creates only the `curio-embedding` web service. It uses the Dockerfile in this directory, the Free plan (512 MB RAM), `intfloat/e5-small-v2`, a model batch size of 4, a 64-entry query cache, and no reranker. Each HTTP batch request accepts at most 32 texts; excess inference load receives a retryable `503` rather than blocking health checks.
 
 ## Deploy
 
@@ -10,6 +10,8 @@ The repository includes a root-level `render.yaml` Blueprint that creates only t
 4. Copy the service URL from Render (for example, `https://curio-embedding.onrender.com`). Do not add `/embed` or a trailing slash.
 5. In the Curio Next.js app’s environment, set `LOCAL_EMBEDDING_URL` to that URL and set `EMBEDDING_API_KEY` to the same secret shown in the Render service’s environment settings. Do the same for the ingestion worker’s environment. Never put the key in browser/client-side variables or commit it.
 6. Restart/redeploy the app and worker, then check `GET <service-url>/health`. It should report `status: ready`, `model: intfloat/e5-small-v2`, `dim: 384`, and `reranker_ready: false`. `GET /health` is public; `/embed` and `/embed/batch` require the `X-Embedding-API-Key` header.
+
+The ingestion worker splits document embeddings into 32-text requests. Keep callers within this limit and retry `503` responses after the provided `Retry-After` interval.
 
 ## Existing data warning
 

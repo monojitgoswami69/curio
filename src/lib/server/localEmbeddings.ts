@@ -76,28 +76,37 @@ export async function getLocalBatchEmbeddings(
 ): Promise<number[][]> {
   if (texts.length === 0) return [];
 
+  // Keep each HTTP inference job below the service's bounded request size.
+  const requestBatchSize = 32;
+  const allEmbeddings: number[][] = [];
+
   const controller = new AbortController();
   // Larger timeout for batches
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS * 3);
 
   try {
-    const res = await fetch(`${EMBEDDING_SERVICE_URL}/embed/batch`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(EMBEDDING_API_KEY ? { 'X-Embedding-API-Key': EMBEDDING_API_KEY } : {}),
-      },
-      body: JSON.stringify({ texts, is_query: isQuery }),
-      signal: controller.signal,
-    });
+    for (let i = 0; i < texts.length; i += requestBatchSize) {
+      const batch = texts.slice(i, i + requestBatchSize);
+      const res = await fetch(`${EMBEDDING_SERVICE_URL}/embed/batch`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(EMBEDDING_API_KEY ? { 'X-Embedding-API-Key': EMBEDDING_API_KEY } : {}),
+        },
+        body: JSON.stringify({ texts: batch, is_query: isQuery }),
+        signal: controller.signal,
+      });
 
-    if (!res.ok) {
-      const detail = await res.text().catch(() => 'Unknown error');
-      throw new Error(`Local embedding batch failed (${res.status}): ${detail}`);
+      if (!res.ok) {
+        const detail = await res.text().catch(() => 'Unknown error');
+        throw new Error(`Local embedding batch failed (${res.status}): ${detail}`);
+      }
+
+      const data = await res.json();
+      allEmbeddings.push(...data.embeddings);
     }
 
-    const data = await res.json();
-    return data.embeddings;
+    return allEmbeddings;
   } catch (err: any) {
     if (err.name === 'AbortError') {
       throw new Error(`Local embedding batch timed out after ${TIMEOUT_MS * 3}ms`);

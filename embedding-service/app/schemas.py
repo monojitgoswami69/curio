@@ -2,12 +2,17 @@
 Pydantic schemas for request/response models.
 """
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import Annotated, List, Optional
+
+
+MAX_TEXT_CHARS = 10_000
+MAX_BATCH_TEXTS = 32
+EmbeddingText = Annotated[str, Field(min_length=1, max_length=MAX_TEXT_CHARS)]
 
 
 class EmbedRequest(BaseModel):
     """Single text embedding request."""
-    text: str = Field(..., min_length=1, description="Text to embed")
+    text: EmbeddingText = Field(..., description="Text to embed")
     is_query: bool = Field(default=True, description="True for queries, False for documents")
 
 
@@ -21,7 +26,10 @@ class EmbedResponse(BaseModel):
 
 class BatchEmbedRequest(BaseModel):
     """Batch embedding request."""
-    texts: List[str] = Field(..., min_length=1, description="Texts to embed")
+    texts: List[EmbeddingText] = Field(
+        ..., min_length=1, max_length=MAX_BATCH_TEXTS,
+        description=f"Texts to embed (maximum {MAX_BATCH_TEXTS} per request)",
+    )
     is_query: bool = Field(default=False, description="True for queries, False for documents")
 
 

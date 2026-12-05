@@ -91,7 +91,7 @@ Process starts
 |---|---|---|
 | `GET` | `/health` | `{ "status": "ready", "model": "intfloat/e5-small-v2", "dim": 384, "reranker_ready": false }` |
 | `POST` | `/embed` | Single text → 384-dim vector (cached for queries; API key required when configured) |
-| `POST` | `/embed/batch` | Batch texts → list of vectors (for ingestion; API key required when configured) |
+| `POST` | `/embed/batch` | Up to 32 texts → list of vectors (for ingestion; API key required when configured) |
 | `POST` | `/rerank` (unused while disabled) | Query + candidate passages → Optional cross-encoder scoring (disabled in current deployment) |
 | `GET` | `/metrics` | Cache hits/misses/size, uptime |
 
@@ -100,6 +100,8 @@ Process starts
   - Query prefix: `"query: <text>"`
   - Passage prefix: `"passage: <text>"`
 - **Reranker:** Not loaded; reranking is disabled in the current deployment.
+
+Blocking model inference runs in a bounded thread pool so the HTTP event loop can continue answering health checks. The service admits at most eight in-flight inference requests (two active); overload receives HTTP `503` with `Retry-After`. Batch requests are limited to 32 texts.
 
 **Current local capped-container check (Apple M5 host, ARM64 Docker, 512 MiB memory limit):**
 
