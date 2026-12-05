@@ -267,7 +267,7 @@ export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: Chat
                 ? 'Listening...'
                 : isStreaming
                 ? 'Generating response...'
-                : 'Message Siksha Saathi...'
+                : 'Message Curio...'
             }
             disabled={isStreaming}
             className="flex-1 bg-transparent border-none focus:ring-0 focus:outline-none text-slate-800 placeholder:text-slate-400 py-3 px-2 disabled:opacity-50 font-chat text-sm md:text-base"

@@ -55,7 +55,13 @@ if (!connectionString) {
   process.exit(1);
 }
 
-const isLocal = connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+let hostname = '';
+try {
+  hostname = new URL(connectionString).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+} catch {
+  // Keep TLS enabled when the connection URL cannot be parsed.
+}
+const isLocal = ['localhost', '127.0.0.1', '::1', 'postgres'].includes(hostname);
 const pool = new pg.Pool({
   connectionString,
   ...(isLocal ? { ssl: false } : { ssl: { rejectUnauthorized: false } }),

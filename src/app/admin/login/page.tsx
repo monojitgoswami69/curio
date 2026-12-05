@@ -116,7 +116,7 @@ export default function AdminLoginPage() {
       <nav className="absolute top-0 left-0 w-full flex justify-between items-center p-4 px-6 md:px-10 z-50">
         <div className="flex items-center gap-2 text-slate-600 transition-colors">
           <span className="material-symbols-outlined text-xl">school</span>
-          <span className="font-medium text-lg tracking-tight font-headline">Siksha Saathi</span>
+          <span className="font-medium text-lg tracking-tight font-headline">Curio</span>
           <span className="text-[11px] font-semibold text-[#0d47a1] bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-md ml-1">
             Faculty & Admin
           </span>

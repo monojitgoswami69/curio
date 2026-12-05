@@ -14,6 +14,27 @@ import { neon } from '@neondatabase/serverless';
 
 let pool: Pool | null = null;
 
+/**
+ * Local Compose services do not enable TLS. Every other PostgreSQL host uses
+ * certificate-verified TLS by default; do not infer that a database is local
+ * merely because it is not hosted by Neon.
+ */
+export function getPostgresSslConfig(connectionString: string): PoolConfig['ssl'] {
+  let hostname = '';
+  try {
+    hostname = new URL(connectionString).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    // Invalid or absent URLs must not silently downgrade a remote connection.
+    return { rejectUnauthorized: true };
+  }
+
+  const localHosts = new Set(['localhost', '127.0.0.1', '::1', 'db', 'postgres', 'host.docker.internal']);
+  const isLocalHost =
+    localHosts.has(hostname) || hostname.endsWith('.localhost') || hostname.endsWith('.local');
+
+  return isLocalHost ? false : { rejectUnauthorized: true };
+}
+
 export function getDbPool(): Pool {
   if (!pool) {
     const connectionString = process.env.DATABASE_URL;
@@ -21,12 +42,10 @@ export function getDbPool(): Pool {
       console.warn('⚠️ DATABASE_URL not set in environment variables');
     }
 
-    const isNeon = connectionString?.includes('neon.tech');
-    const isLocal = !isNeon;
     const config: PoolConfig = {
       connectionString: connectionString || '',
-      // Local docker needs SSL off; Neon (and other cloud PG) requires TLS.
-      ssl: isLocal ? false : { rejectUnauthorized: false },
+      // Local Docker needs SSL off; remote PostgreSQL must use verified TLS.
+      ssl: getPostgresSslConfig(connectionString || ''),
       max: 5,
       idleTimeoutMillis: 20000,
       connectionTimeoutMillis: 5000,

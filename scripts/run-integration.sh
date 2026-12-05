@@ -5,8 +5,8 @@
 set -e
 cd "$(dirname "$0")/.."
 
-DB_NAME=siksha_saathi
-CONTAINER=siksha-int-pg
+DB_NAME=curio_test
+CONTAINER=curio-int-pg
 
 cleanup() {
   pkill -f "next dev -p 3007" 2>/dev/null || true

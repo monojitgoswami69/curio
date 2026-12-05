@@ -1,8 +1,14 @@
-# Siksha Saathi
+# Curio
 
-AI-powered academic tutoring, institutional intelligence, and automated examination platform for higher education. Curriculum-aligned Socratic tutoring, hybrid vector+full-text retrieval, local embedding service, PyMuPDF-based ingestion, study-material distribution with stream/semester/section/subject scoping, and role-based institutional analytics.
+**Curio — Learn by asking better questions.**
+
+An English-first AI academic learning platform for tutoring, study materials, quizzes, and institutional insight. It provides curriculum-aligned Socratic tutoring, hybrid vector and full-text retrieval, a local embedding service, asynchronous document ingestion, academic scoping, and role-based analytics.
 
 ---
+
+## Existing data compatibility
+
+Curio is the product name. The local PostgreSQL database name (`siksha_saathi`), Docker data-volume names (`siksha_*`), default R2 bucket name (`siksha-saathi`), and authentication cookie names are retained as legacy resource identifiers so existing data, stored files, and sessions continue to work. Renaming these resources requires a separate data/storage migration.
 
 ## Core Features
 
@@ -26,7 +32,7 @@ AI-powered academic tutoring, institutional intelligence, and automated examinat
 
 ## Architecture & Tech Stack
 
-Siksha Saathi runs as a **three-process local stack**:
+Curio runs as a **three-process local stack**:
 
 | Process | Technology | Port | Role |
 |---|---|---|---|
@@ -65,7 +71,7 @@ Scoping is enforced server-side in every retrieval/analytics/listing route via `
 ## Project Structure
 
 ```
-siksha-saathi/
+curio/
 ├── src/                          # Next.js application
 │   ├── app/
 │   │   ├── (auth)/login          # Student login (no registration)
@@ -152,7 +158,7 @@ npm run docker:down
 
 - **Next.js Web UI**: [http://localhost:3000](http://localhost:3000)
 - **Embedding & Reranker Service**: [http://localhost:8100/health](http://localhost:8100/health)
-- **PostgreSQL Database**: `localhost:5432` (`siksha_saathi`, bound to localhost only)
+- **PostgreSQL Database**: `localhost:5432` (`siksha_saathi`, a legacy database identifier retained for existing data; bound to localhost only)
 
 **Admin account:** the `db-init` container migrates + seeds the database on startup
 (idempotent; non-destructive journal-based migrations). Set `SEED_ADMIN_EMAIL` /
@@ -214,7 +220,7 @@ DATABASE_URL=postgresql://...
 GEMINI_API_KEY=...
 GEMINI_MODEL=gemini-3.5-flash-lite
 JWT_SECRET=...
-SEED_ADMIN_EMAIL=admin@sikshasaathi.in
+SEED_ADMIN_EMAIL=admin@curio.test
 # SEED_ADMIN_PASSWORD=your-chosen-admin-password (leave unset for a one-time random password)
 # Cloudflare R2 / Google OAuth ...
 ```

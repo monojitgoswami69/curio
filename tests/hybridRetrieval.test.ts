@@ -2,10 +2,24 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 // Import pure utility functions
-import { computeRRFScore, fuseCandidates } from '../src/lib/server/hybridRetrieval';
+import { buildScopeClause, computeRRFScore, fuseCandidates } from '../src/lib/server/hybridRetrieval';
 import { rerankDocuments } from '../src/lib/server/rerankerClient';
 
 describe('Hybrid RAG Pipeline — RRF & Fusion', () => {
+  test('missing student section only permits General or unsectioned chunks', () => {
+    const scope = buildScopeClause({ stream: 'CSE', semester: '5', section: null });
+    assert.match(scope.where, /c\.section = 'General' OR c\.section IS NULL/);
+    assert.doesNotMatch(scope.where, /LOWER\(c\.section\)/);
+    assert.deepEqual(scope.params, ['CSE', '5', '5']);
+  });
+
+  test('assigned section still permits matching, General, or unsectioned chunks', () => {
+    const scope = buildScopeClause({ stream: 'CSE', semester: '5', section: 'B' });
+    assert.match(scope.where, /LOWER\(c\.section\) = LOWER\(\$4\)/);
+    assert.match(scope.where, /c\.section = 'General' OR c\.section IS NULL/);
+    assert.deepEqual(scope.params, ['CSE', '5', '5', 'B']);
+  });
+
   test('computeRRFScore calculates accurate reciprocal ranks with k=60', () => {
     // Vector rank 1 only
     const vOnly = computeRRFScore(1, null, 60);

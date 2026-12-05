@@ -3,6 +3,7 @@ import { getAuthUser, requireRole } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { validateUploadTarget } from '@/lib/server/analyticsScope';
 import { uploadStorageFile } from '@/lib/server/storage';
+import { validateUploadContent } from '@/lib/server/fileValidation';
 import { logAudit } from '@/lib/server/audit';
 import { invalidateFilterCache } from '@/app/api/v1/filters/route';
 
@@ -111,6 +112,10 @@ export async function POST(req: NextRequest) {
         { detail: `Unsupported file type "${uploadExt ? `.${uploadExt}` : ''}". Allowed: ${ALLOWED_EXTENSIONS.join(', ')}.` },
         { status: 415 }
       );
+    }
+    const contentError = validateUploadContent(fileName, finalBuffer);
+    if (contentError) {
+      return NextResponse.json({ detail: contentError }, { status: 415 });
     }
 
     // 1. Upload original asset to storage (Cloudflare R2 or local disk).

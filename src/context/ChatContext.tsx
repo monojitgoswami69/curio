@@ -102,7 +102,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           messages: [
             {
               role: 'assistant',
-              content: `Hello ${user?.displayName || 'Student'}! 👋 I am **Siksha Saathi**, your AI Socratic Academic Tutor.\n\nAsk me any concept, equation, or topic from your course syllabus and I'll help guide your understanding!`,
+              content: `Hello ${user?.displayName || 'Student'}! 👋 I am **Curio**, your AI Socratic Academic Tutor.\n\nAsk me any concept, equation, or topic from your course syllabus and I'll help guide your understanding!`,
             },
           ],
         };
@@ -202,16 +202,16 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
       if (messages.length === 0) return;
       const lines: string[] = [
-        `# ${chat.title || 'Siksha Saathi Chat'}`,
+        `# ${chat.title || 'Curio Chat'}`,
         '',
-        `_Exported from Siksha Saathi on ${new Date().toLocaleString()}_`,
+        `_Exported from Curio on ${new Date().toLocaleString()}_`,
         '',
       ];
       for (const m of messages) {
         if (m.role === 'user') {
           lines.push(`## You`, '', m.content, '');
         } else {
-          lines.push(`## Siksha Saathi`, '', m.content, '');
+          lines.push(`## Curio`, '', m.content, '');
           if (m.sources && m.sources.length > 0) {
             lines.push('**Sources:**');
             for (const s of m.sources) {

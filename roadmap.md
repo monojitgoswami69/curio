@@ -1,4 +1,4 @@
-# Siksha Saathi — Strategic Architecture & Technology Roadmap
+# Curio — Strategic Architecture & Technology Roadmap
 
 > **Autonomous, Curriculum-Grounded Academic Intelligence, Local SLM Specialization, Generative Study Artifacts, and Institutional Analytics for Higher Education.**
 
@@ -6,11 +6,11 @@
 
 ## Executive Overview & Strategic Vision
 
-**Siksha Saathi** is designed to solve the foundational challenge of modern higher education: providing every student with an individualized, 24/7 Socratic academic tutor while simultaneously equipping institutions, Department Heads (HODs), and faculty with real-time empirical visibility into student learning patterns, concept bottlenecks, and pedagogical efficacy.
+**Curio** is designed to solve the foundational challenge of modern higher education: providing every student with an individualized, 24/7 Socratic academic tutor while simultaneously equipping institutions, Department Heads (HODs), and faculty with real-time empirical visibility into student learning patterns, concept bottlenecks, and pedagogical efficacy.
 
-Unlike generic consumer AI wrappers, Siksha Saathi operates with **deterministic institutional scoping**, **strict syllabus grounding**, and **hybrid lexical + semantic retrieval** over verified course materials. 
+Unlike generic consumer AI wrappers, Curio operates with **deterministic institutional scoping**, **strict syllabus grounding**, and **hybrid lexical + semantic retrieval** over verified course materials.
 
-This document outlines the **multi-phase engineering and research roadmap** for Siksha Saathi, detailing the transition from a retrieval-augmented question-answering system into a self-hosted, domain-specialized academic ecosystem featuring:
+This document outlines the **multi-phase engineering and research roadmap** for Curio, detailing the transition from a retrieval-augmented question-answering system into a self-hosted, domain-specialized academic ecosystem featuring:
 - **Interactive Generative Study Artifacts** (dynamic mindmaps, micro-recaps, and exam guides)
 - **Autonomous Question Paper Solving & Mock Grading Engines**
 - **Domain-Specific Small Language Model (SLM) Fine-Tuning** with LoRA adapters for pedagogical dialogue and assessment generation
@@ -55,7 +55,7 @@ graph TD
 
 ## Current Baseline: v2.0 Architecture Summary
 
-As of version 2.0, Siksha Saathi provides:
+As of version 2.0, Curio provides:
 1. **Three-Process Microservice Topology**:
    - **Next.js 16 Web Core** (App Router, Server Actions, Server-Sent Events streaming, Drizzle ORM).
    - **FastAPI Embedding Service** (`intfloat/multilingual-e5-small` 384-dim dense vectors with LRU vector caching + `cross-encoder/ms-marco-MiniLM-L-6-v2` reranker).
@@ -140,7 +140,7 @@ Institutional exams frequently adhere to past patterns. The Previous Year Questi
 sequenceDiagram
     autonumber
     actor Student
-    participant UI as Siksha Saathi UI
+    participant UI as Curio UI
     participant Parser as Exam Paper Parser
     participant RAG as Hybrid RAG Engine
     participant Model as Fine-Tuned Solver
@@ -202,7 +202,7 @@ While cloud APIs (Google Gemini, OpenAI GPT-4) provide broad capabilities, highe
 2. **Network & Downtime Vulnerability**: Latency spikes and dependency on external internet bandwidth.
 3. **Data Privacy & Compliance**: Institutional compliance (FERPA, GDPR, institutional data sovereignty) prohibiting student queries and proprietary faculty lecture notes from leaving the campus perimeter.
 
-To resolve this, Siksha Saathi will introduce **specialized, self-hosted Small Language Models (SLMs)** fine-tuned specifically for higher education tasks.
+To resolve this, Curio will introduce **specialized, self-hosted Small Language Models (SLMs)** fine-tuned specifically for higher education tasks.
 
 ```mermaid
 flowchart TD
@@ -225,7 +225,7 @@ flowchart TD
         Base --> Engine[vLLM / llama.cpp Server]
         LoRA1 & LoRA2 & LoRA3 --> Engine
         Engine --> Cache[PagedAttention + KV Cache]
-        Cache --> NextApp[Siksha Saathi Next.js Gateway]
+        Cache --> NextApp[Curio Next.js Gateway]
     end
 ```
 
@@ -239,7 +239,7 @@ flowchart TD
 
 ### 3.2 Specialized LoRA Task Adapters
 
-Rather than maintaining multiple heavy models, Siksha Saathi will use a single base model paired with dynamically loaded, lightweight **LoRA (Low-Rank Adaptation)** adapters:
+Rather than maintaining multiple heavy models, Curio will use a single base model paired with dynamically loaded, lightweight **LoRA (Low-Rank Adaptation)** adapters:
 
 | Adapter | Task Focus | Training Data Source | Specialization |
 | :--- | :--- | :--- | :--- |
@@ -262,7 +262,7 @@ Rather than maintaining multiple heavy models, Siksha Saathi will use a single b
 
 ## 4. Advanced Institutional Intelligence & Predictive Analytics
 
-Current institutional analytics are retrospective (looking at end-of-semester exam failure after it is too late to intervene). Siksha Saathi's citation-level telemetry transforms student interaction logs into **predictive, real-time institutional intelligence**.
+Current institutional analytics are retrospective (looking at end-of-semester exam failure after it is too late to intervene). Curio's citation-level telemetry transforms student interaction logs into **predictive, real-time institutional intelligence**.
 
 ```mermaid
 graph TD
@@ -312,7 +312,7 @@ graph TD
 ### 4.4 Outcome-Based Education (OBE) & Accreditation Automation
 - **Automated PO-CO Attainment Mapping**:
   - In accredited institutions (NBA, NAAC, ABET), exams must measure specific **Course Outcomes (COs)** and **Program Outcomes (POs)**.
-  - Siksha Saathi automatically tags all quiz questions, PYQs, and textbook modules with target COs (e.g., `CO2: Analyze context-free grammars`) and calculates automated attainment percentages per student and cohort.
+  - Curio automatically tags all quiz questions, PYQs, and textbook modules with target COs (e.g., `CO2: Analyze context-free grammars`) and calculates automated attainment percentages per student and cohort.
 
 ---
 
@@ -393,7 +393,7 @@ The roadmap is structured into **5 sequential phases** spanning 18 months, with 
 
 ```mermaid
 gantt
-    title Siksha Saathi Engineering Roadmap
+    title Curio Engineering Roadmap
     dateFormat  YYYY-MM-DD
     section Phase 1: Artifacts
     Interactive Mindmaps & DAGs       :p1_1, 2026-10-01, 60d
@@ -469,6 +469,6 @@ To ensure systematic validation at every milestone, the engineering roadmap will
 
 ---
 
-*Document Version*: `2.1.0-roadmap`  
-*Target Release Horizon*: `2026 – 2027`  
-*Maintained by*: Siksha Saathi Architecture & Core Engineering Team
+*Document Version*: `2.1.0-roadmap`
+*Target Release Horizon*: `2026 – 2027`
+*Maintained by*: Curio Architecture & Core Engineering Team

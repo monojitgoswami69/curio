@@ -116,7 +116,7 @@ export function TopAppBar({ title }: TopAppBarProps = {}) {
       <header className="flex justify-between items-center px-8 py-4 w-full bg-[#f1f5f9]/80 backdrop-blur-md sticky top-0 z-40 flex-shrink-0">
         <div className="flex flex-col">
           <h1 className="text-xl font-semibold text-slate-900 font-body tracking-wide">
-            Siksha Saathi
+            Curio
           </h1>
         </div>
         <div className="flex items-center gap-3">

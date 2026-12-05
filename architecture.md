@@ -1,8 +1,8 @@
-# Siksha Saathi — System Architecture
+# Curio — System Architecture
 
 ## Overview
 
-Siksha Saathi runs as a **three-process local development stack**:
+Curio runs as a **three-process local development stack**:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -169,7 +169,7 @@ CREATE INDEX idx_chunks_embedding_local
 
 ### Retrieval Strategy — 4-Stage Hybrid RAG Pipeline
 
-Siksha Saathi implements an advanced 4-stage Hybrid RAG retrieval pipeline:
+Curio implements an advanced 4-stage Hybrid RAG retrieval pipeline:
 
 ```
 User Query

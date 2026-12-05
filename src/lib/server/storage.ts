@@ -1,7 +1,7 @@
 /**
  * Cloudflare R2 Cloud Storage Service
  * Cloudflare R2 (S3-compatible, zero-cost egress) is the singular cloud storage
- * provider for Siksha Saathi, with local filesystem storage for offline development.
+ * provider for Curio, with local filesystem storage for offline development.
  */
 
 import {
@@ -18,6 +18,7 @@ export type StorageProvider = 'r2' | 'local';
 const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID || '';
 const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID || '';
 const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY || '';
+// Retain the existing bucket fallback; changing it would orphan stored files.
 const R2_BUCKET_NAME = process.env.R2_BUCKET_NAME || 'siksha-saathi';
 const R2_PUBLIC_DOMAIN = (process.env.R2_PUBLIC_DOMAIN || '').replace(/\/$/, '');
 

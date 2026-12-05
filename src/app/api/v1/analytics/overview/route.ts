@@ -34,6 +34,11 @@ export async function GET(req: NextRequest) {
       scope,
       2
     );
+    const feedbackScope = dashboardScopeClause(
+      { stream: 'st.stream', semester: 'st.sem', section: 'st.section' },
+      scope,
+      1
+    );
 
     // Weekly trend — single GROUP BY instead of 7 sequential queries
     const weekStart = new Date();
@@ -41,7 +46,7 @@ export async function GET(req: NextRequest) {
     weekStart.setHours(0, 0, 0, 0);
 
     // Run ALL independent queries in parallel (was 11 sequential → now 6 parallel)
-    const [totalQRes, totalSRes, atRiskRes, weakRes, weeklyRes, feedbackRes] = await Promise.all([
+    const [totalQRes, totalSRes, topQueryStudentsRes, queriedSubjectsRes, weeklyRes, feedbackRes] = await Promise.all([
       query(`SELECT COUNT(*)::int as total FROM query_logs q WHERE 1=1${sc.sql};`, sc.params),
       query(`SELECT COUNT(*)::int as total FROM student_users s WHERE 1=1${ssc.sql};`, ssc.params),
       query(
@@ -57,7 +62,7 @@ export async function GET(req: NextRequest) {
       ),
       query(
         `SELECT qc.subject, COUNT(DISTINCT qc.query_log_id)::int as query_count,
-                ARRAY_AGG(DISTINCT COALESCE(s2.name, s2.display_name)) as struggling_students
+                ARRAY_AGG(DISTINCT COALESCE(s2.name, s2.display_name)) as student_names
          FROM query_citations qc
          LEFT JOIN query_logs q2 ON q2.id = qc.query_log_id
          LEFT JOIN student_users s2 ON q2.user_id = s2.id
@@ -80,15 +85,17 @@ export async function GET(req: NextRequest) {
            COUNT(*) FILTER (WHERE m.feedback = 'up')::int AS up,
            COUNT(*) FILTER (WHERE m.feedback = 'down')::int AS down
          FROM chat_messages m
-         WHERE m.role = 'assistant' AND m.feedback IS NOT NULL;`,
-        []
+         JOIN chat_sessions cs ON cs.id = m.session_id
+         JOIN student_users st ON st.id = cs.user_id
+         WHERE m.role = 'assistant' AND m.feedback IS NOT NULL${feedbackScope.sql};`,
+        feedbackScope.params
       ).catch(() => ({ rows: [{ up: 0, down: 0 }] })),
     ]);
 
     const totalQueries = totalQRes.rows[0]?.total || 0;
     const totalStudents = totalSRes.rows[0]?.total || 0;
 
-    const atRiskStudents = atRiskRes.rows.map((r: any) => ({
+    const topQueryStudents = topQueryStudentsRes.rows.map((r: any) => ({
       id: r.id,
       name: r.name || r.display_name,
       roll: r.roll || 'N/A',
@@ -96,11 +103,10 @@ export async function GET(req: NextRequest) {
       top_subjects: (r.top_subjects || []).filter(Boolean).slice(0, 3),
     }));
 
-    const weakDomains = weakRes.rows.map((r: any) => ({
+    const frequentlyQueriedSubjects = queriedSubjectsRes.rows.map((r: any) => ({
       subject: r.subject,
-      proficiency: Math.max(30, Math.min(95, 100 - r.query_count * 5)),
       query_count: r.query_count,
-      struggling_students: (r.struggling_students || []).filter(Boolean).slice(0, 3),
+      students_with_queries: (r.student_names || []).filter(Boolean).slice(0, 3),
     }));
 
     // Build weekly data from GROUP BY result
@@ -123,9 +129,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       total_queries: totalQueries,
       total_students: totalStudents,
-      at_risk_students: atRiskStudents,
-      at_risk_count: atRiskStudents.length,
-      weak_domains: weakDomains,
+      top_query_students: topQueryStudents,
+      frequently_queried_subjects: frequentlyQueriedSubjects,
       weekly_data: weeklyData,
       feedback: {
         up: feedback.up || 0,

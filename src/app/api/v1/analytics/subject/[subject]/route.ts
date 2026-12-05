@@ -50,7 +50,6 @@ export async function GET(
       subject: decodedSubj,
       total_queries: count,
       student_count: students,
-      proficiency: Math.max(40, 100 - count * 2),
       semester_breakdown: semRes.rows,
       scope_mode: scope.mode,
     });

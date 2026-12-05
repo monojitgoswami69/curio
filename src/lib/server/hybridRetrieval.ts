@@ -14,7 +14,7 @@ import { rerankDocuments } from './rerankerClient';
 export interface RetrievalScope {
   stream?: string;
   semester?: string;
-  section?: string;
+  section?: string | null;
   subject?: string;
   module?: string;
   fileName?: string;
@@ -194,7 +194,7 @@ export function fuseCandidates(
 /**
  * Builds the SQL WHERE clause for academic scoping.
  */
-function buildScopeClause(scope: RetrievalScope, paramOffset: number = 0) {
+export function buildScopeClause(scope: RetrievalScope, paramOffset: number = 0) {
   let where = 'WHERE 1=1';
   const params: any[] = [];
   let pIdx = paramOffset + 1;
@@ -211,10 +211,14 @@ function buildScopeClause(scope: RetrievalScope, paramOffset: number = 0) {
     params.push(rawSem, semNum);
     pIdx += 2;
   }
-  if (scope.section) {
-    where += ` AND (LOWER(c.section) = LOWER($${pIdx}) OR c.section = 'General' OR c.section IS NULL)`;
-    params.push(scope.section);
-    pIdx++;
+  if (scope.section !== undefined) {
+    if (scope.section === null || scope.section.trim() === '' || scope.section === 'All') {
+      where += ` AND (c.section = 'General' OR c.section IS NULL)`;
+    } else {
+      where += ` AND (LOWER(c.section) = LOWER($${pIdx}) OR c.section = 'General' OR c.section IS NULL)`;
+      params.push(scope.section);
+      pIdx++;
+    }
   }
   if (scope.subject && scope.subject !== 'All Subjects') {
     where += ` AND (LOWER(c.subject) = LOWER($${pIdx}) OR c.subject = 'General' OR c.subject IS NULL)`;
