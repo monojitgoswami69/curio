@@ -6,7 +6,7 @@ import { BookOpen, AlertCircle, RefreshCw, X, ChevronRight, GraduationCap, Trend
 
 export default function SubjectAnalysisPage() {
   const [subjects, setSubjects] = useState<any[]>([]);
-  const [atRisk, setAtRisk] = useState<any[]>([]);
+  const [mostQueriedStudents, setMostQueriedStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
@@ -22,11 +22,10 @@ export default function SubjectAnalysisPage() {
     try {
       const [streamRes, overviewRes] = await Promise.all([
         api.analytics.stream().catch(() => ({ subjects: [] })),
-        api.analytics.overview().catch(() => ({ at_risk_students: [], weak_domains: [] })),
+        api.analytics.overview().catch(() => ({ top_query_students: [], frequently_queried_subjects: [] })),
       ]);
       const subs = (streamRes.subjects || []).map((s: any) => ({
         subject: s.subject,
-        proficiency: s.proficiency_score ?? 0,
         pendingDoubts: s.total_queries ?? 0,
         chunkCount: s.chunk_count ?? 0,
         studentCount: s.student_count ?? 0,
@@ -34,18 +33,17 @@ export default function SubjectAnalysisPage() {
       }));
       setSubjects(subs);
 
-      const risks = (overviewRes.at_risk_students || []).map((s: any) => ({
+      const students = (overviewRes.top_query_students || []).map((s: any) => ({
         uid: s.id,
         name: s.name,
         roll: s.roll,
-        level: s.total_queries >= 30 ? 'Critical' : s.total_queries >= 15 ? 'Moderate' : 'Stable',
-        frictionPoints: s.top_subjects || [],
+        topSubjects: s.top_subjects || [],
         total: s.total_queries,
       }));
-      setAtRisk(risks);
+      setMostQueriedStudents(students);
     } catch {
       setSubjects([]);
-      setAtRisk([]);
+      setMostQueriedStudents([]);
     } finally {
       setLoading(false);
     }
@@ -87,7 +85,7 @@ export default function SubjectAnalysisPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Subject & Concept Deep-Dive Analysis</h1>
           <p className="text-xs text-neutral-500 mt-1">
-            Per-subject query density, proficiency scores, and at-risk student identification — scoped to your role.
+            Role-scoped query and content counts. Query volume alone does not measure proficiency or academic risk.
           </p>
         </div>
         <button
@@ -125,21 +123,9 @@ export default function SubjectAnalysisPage() {
                     <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">{s.subject}</span>
                     <h3 className="text-base font-bold text-neutral-900 mt-1">{s.chunkCount} chunks • {s.studentCount} students</h3>
                   </div>
-                  <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                    s.proficiency >= 70
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : s.proficiency >= 50
-                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                      : 'bg-rose-50 text-rose-700 border border-rose-200'
-                  }`}>
-                    {s.proficiency}% Mastery
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    {s.pendingDoubts} queries
                   </span>
-                </div>
-
-                <div className="w-full bg-neutral-100 h-2 rounded-full overflow-hidden mb-4">
-                  <div className={`h-full rounded-full ${
-                    s.proficiency >= 70 ? 'bg-emerald-500' : s.proficiency >= 50 ? 'bg-amber-500' : 'bg-rose-500'
-                  }`} style={{ width: `${s.proficiency}%` }} />
                 </div>
 
                 <div className="flex items-center justify-between text-xs pt-3 border-t border-neutral-100 text-neutral-500">
@@ -155,13 +141,13 @@ export default function SubjectAnalysisPage() {
             ))}
           </div>
 
-          {/* At-Risk Students */}
-          {atRisk.length > 0 && (
+          {/* Students with Most Queries */}
+          {mostQueriedStudents.length > 0 && (
             <div className="bg-white border border-neutral-200 rounded-xl p-5 md:p-6 shadow-sm">
-              <h3 className="text-[15px] font-bold text-neutral-900 tracking-tight mb-4">At-Risk Student Intervention Queue</h3>
+              <h3 className="text-[15px] font-bold text-neutral-900 tracking-tight mb-4">Students with Most Queries</h3>
               <p className="text-xs text-neutral-500 mb-4">Click any student to view their detailed query and quiz analytics.</p>
               <div className="space-y-3">
-                {atRisk.map((st, i) => (
+                {mostQueriedStudents.map((st, i) => (
                   <div
                     key={i}
                     onClick={() => loadStudentDetail(st.uid)}
@@ -174,21 +160,12 @@ export default function SubjectAnalysisPage() {
                       <div>
                         <h4 className="font-bold text-neutral-900 text-xs">{st.name}</h4>
                         <p className="text-neutral-500">
-                          Roll: <span className="font-mono text-neutral-700">{st.roll}</span> • Friction:{' '}
-                          <span className="text-rose-600 font-medium">{(st.frictionPoints || []).join(', ') || '—'}</span>
+                          Roll: <span className="font-mono text-neutral-700">{st.roll}</span> • Top queried subjects:{' '}
+                          <span className="text-neutral-700 font-medium">{(st.topSubjects || []).join(', ') || '—'}</span>
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className={`px-2.5 py-1 rounded-full font-bold ${
-                        st.level === 'Critical'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : st.level === 'Moderate'
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      }`}>
-                        {st.level} Risk
-                      </span>
                       <span className="text-neutral-500 font-medium">{st.total} queries</span>
                       <ChevronRight className="w-3.5 h-3.5 text-indigo-500" />
                     </div>
@@ -221,7 +198,7 @@ export default function SubjectAnalysisPage() {
                 </div>
               ) : subjectDetail ? (
                 <>
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 gap-4">
                     <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 text-center">
                       <div className="text-2xl font-bold text-indigo-700">{subjectDetail.total_queries || 0}</div>
                       <div className="text-[10px] font-semibold text-indigo-600 uppercase tracking-wider mt-1">Total Queries</div>
@@ -229,10 +206,6 @@ export default function SubjectAnalysisPage() {
                     <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 text-center">
                       <div className="text-2xl font-bold text-emerald-700">{subjectDetail.student_count || 0}</div>
                       <div className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wider mt-1">Students</div>
-                    </div>
-                    <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 text-center">
-                      <div className="text-2xl font-bold text-amber-700">{subjectDetail.proficiency || 0}%</div>
-                      <div className="text-[10px] font-semibold text-amber-600 uppercase tracking-wider mt-1">Proficiency</div>
                     </div>
                   </div>
 

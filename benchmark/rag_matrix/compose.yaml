@@ -1,0 +1,118 @@
+name: curio-rag-matrix-20261205
+
+x-embed-common: &embed-common
+  image: curio-rag-matrix-embedding:20261205
+  build:
+    context: ../../embedding-service
+    dockerfile: Dockerfile
+  restart: "no"
+  cpus: 2.0
+  mem_limit: 1536m
+  volumes:
+    - ./hf_cache:/root/.cache/huggingface:ro
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://localhost:8100/health >/dev/null"]
+    interval: 3s
+    timeout: 2s
+    retries: 60
+    start_period: 5s
+
+x-db-common: &db-common
+  image: pgvector/pgvector:pg16
+  restart: "no"
+  cpus: 1.0
+  mem_limit: 512m
+  environment:
+    POSTGRES_USER: bench
+    POSTGRES_PASSWORD: bench-only
+    POSTGRES_DB: ragbench
+  command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40"]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U bench -d ragbench"]
+    interval: 2s
+    timeout: 2s
+    retries: 30
+  tmpfs:
+    - /var/lib/postgresql/data:size=700m
+
+services:
+  db_current_rerank:
+    <<: *db-common
+    profiles: [current_rerank]
+    ports: ["127.0.0.1::5432"]
+  embed_current_rerank:
+    <<: *embed-common
+    profiles: [current_rerank]
+    ports: ["127.0.0.1::8100"]
+    environment:
+      EMBEDDING_HOST: 0.0.0.0
+      EMBEDDING_PORT: 8100
+      EMBEDDING_MODEL: intfloat/multilingual-e5-small
+      EMBEDDING_DIM: "384"
+      EMBEDDING_BATCH_SIZE: "32"
+      EMBEDDING_CACHE_MAX_SIZE: "2000"
+      RERANKER_ENABLED: "true"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HOME: /root/.cache/huggingface
+      TRANSFORMERS_CACHE: /root/.cache/huggingface
+  db_small_rerank:
+    <<: *db-common
+    profiles: [small_rerank]
+    ports: ["127.0.0.1::5432"]
+  embed_small_rerank:
+    <<: *embed-common
+    profiles: [small_rerank]
+    ports: ["127.0.0.1::8100"]
+    environment:
+      EMBEDDING_HOST: 0.0.0.0
+      EMBEDDING_PORT: 8100
+      EMBEDDING_MODEL: intfloat/e5-small-v2
+      EMBEDDING_DIM: "384"
+      EMBEDDING_BATCH_SIZE: "32"
+      EMBEDDING_CACHE_MAX_SIZE: "2000"
+      RERANKER_ENABLED: "true"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HOME: /root/.cache/huggingface
+      TRANSFORMERS_CACHE: /root/.cache/huggingface
+  db_current_no_rerank:
+    <<: *db-common
+    profiles: [current_no_rerank]
+    ports: ["127.0.0.1::5432"]
+  embed_current_no_rerank:
+    <<: *embed-common
+    profiles: [current_no_rerank]
+    ports: ["127.0.0.1::8100"]
+    environment:
+      EMBEDDING_HOST: 0.0.0.0
+      EMBEDDING_PORT: 8100
+      EMBEDDING_MODEL: intfloat/multilingual-e5-small
+      EMBEDDING_DIM: "384"
+      EMBEDDING_BATCH_SIZE: "32"
+      EMBEDDING_CACHE_MAX_SIZE: "2000"
+      RERANKER_ENABLED: "false"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HOME: /root/.cache/huggingface
+      TRANSFORMERS_CACHE: /root/.cache/huggingface
+  db_small_no_rerank:
+    <<: *db-common
+    profiles: [small_no_rerank]
+    ports: ["127.0.0.1::5432"]
+  embed_small_no_rerank:
+    <<: *embed-common
+    profiles: [small_no_rerank]
+    ports: ["127.0.0.1::8100"]
+    environment:
+      EMBEDDING_HOST: 0.0.0.0
+      EMBEDDING_PORT: 8100
+      EMBEDDING_MODEL: intfloat/e5-small-v2
+      EMBEDDING_DIM: "384"
+      EMBEDDING_BATCH_SIZE: "32"
+      EMBEDDING_CACHE_MAX_SIZE: "2000"
+      RERANKER_ENABLED: "false"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HOME: /root/.cache/huggingface
+      TRANSFORMERS_CACHE: /root/.cache/huggingface

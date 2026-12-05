@@ -35,7 +35,12 @@ export async function POST(req: NextRequest) {
        FROM document_chunks c
        JOIN student_users su ON su.id = $1
        WHERE c.id = $2
-         AND (c.stream = su.stream OR c.stream = 'General' OR c.stream IS NULL);`,
+         AND (LOWER(c.stream) = LOWER(su.stream) OR c.stream = 'General' OR c.stream IS NULL)
+         AND (c.semester = su.sem OR c.semester = 'General' OR c.semester IS NULL)
+         AND (
+           (su.section IS NOT NULL AND (LOWER(c.section) = LOWER(su.section) OR c.section = 'General' OR c.section IS NULL))
+           OR (su.section IS NULL AND (c.section = 'General' OR c.section IS NULL))
+         );`,
       [user.uid, chunk_id]
     );
     if (chunkRes.rowCount === 0) {

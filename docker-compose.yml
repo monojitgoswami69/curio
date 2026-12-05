@@ -1,7 +1,9 @@
+name: curio
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: siksha-postgres
+    container_name: curio-postgres
     restart: unless-stopped
     ports:
       # Localhost-only: default credentials must not be reachable from the LAN
@@ -21,13 +23,13 @@ services:
       start_period: 2s
     mem_limit: 512m
     networks:
-      - siksha_network
+      - curio_network
 
   embedding-service:
     build:
       context: ./embedding-service
       dockerfile: Dockerfile
-    container_name: siksha-embedding-service
+    container_name: curio-embedding-service
     restart: unless-stopped
     ports:
       # Localhost-only: the model API has no auth and is only consumed by the
@@ -48,13 +50,13 @@ services:
       start_period: 4s
     mem_limit: 1800m
     networks:
-      - siksha_network
+      - curio_network
 
   ingestion-worker:
     build:
       context: ./optimized-worker
       dockerfile: Dockerfile
-    container_name: siksha-ingestion-worker
+    container_name: curio-ingestion-worker
     restart: unless-stopped
     env_file:
       - path: .env.local
@@ -78,7 +80,7 @@ services:
         condition: service_completed_successfully
     mem_limit: 1024m
     networks:
-      - siksha_network
+      - curio_network
 
   # One-shot schema sync + seed — mirrors `npm run db:setup`. `drizzle-kit push`
   # reconciles the database with src/db/schema.ts (creates everything on a
@@ -89,7 +91,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: siksha-db-init
+    container_name: curio-db-init
     restart: "no"
     env_file:
       - path: .env.local
@@ -104,13 +106,13 @@ services:
         condition: service_healthy
     mem_limit: 512m
     networks:
-      - siksha_network
+      - curio_network
 
   web:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: siksha-web
+    container_name: curio-web
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -136,9 +138,9 @@ services:
         condition: service_healthy
       db-init:
         condition: service_completed_successfully
-    mem_limit: 768m
+    mem_limit: 1536m
     networks:
-      - siksha_network
+      - curio_network
 
 volumes:
   siksha_pgdata:
@@ -149,5 +151,5 @@ volumes:
     name: siksha_storage_data
 
 networks:
-  siksha_network:
-    name: siksha_network
+  curio_network:
+    name: curio_network

@@ -1,0 +1,532 @@
+{
+  "dataset_name": "curio-preliminary-os-retrieval-v1",
+  "source_revision": "see environment.json git_commit",
+  "chunking": {
+    "implementation": "optimized-worker/worker/chunking.py",
+    "chunk_size_characters": 800,
+    "overlap_characters": 100,
+    "chunk_id_format": "<filename>#<zero-based chunk_index>",
+    "text_storage": "not included; source PDFs are re-extracted at runtime"
+  },
+  "query_count": 24,
+  "qrel_count": 28,
+  "annotation_status": "internally annotated preliminary relevance labels; not reviewed by faculty or independently validated",
+  "sources": [
+    {
+      "file": "test-material/Chapter3_Processes_Notes.pdf",
+      "file_size_bytes": 670952,
+      "file_sha256": "1d4c8792d6d5c02a046a1a39028d60d1dad42e7ef78d3bcbf1e5e815d6aca233",
+      "page_count": 8,
+      "extracted_character_count": 11956,
+      "chunk_count": 34,
+      "chunks": [
+        {
+          "id": "Chapter3_Processes_Notes.pdf#0",
+          "chunk_index": 0,
+          "page_start": 1,
+          "page_end": 1,
+          "character_count": 800,
+          "content_sha256": "b80ce4392be221797ac7e31b697ada1558de8461f4514a06c2c18fc360cbaa22"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#1",
+          "chunk_index": 1,
+          "page_start": 1,
+          "page_end": 1,
+          "character_count": 799,
+          "content_sha256": "290efeb2fe3c7cb296cb0c29ccac9002abd891230daccf885d7bd89012dd8510"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#2",
+          "chunk_index": 2,
+          "page_start": 1,
+          "page_end": 1,
+          "character_count": 147,
+          "content_sha256": "c12a5ba3d6c2a316f1d7c044ea902e10242923dbf3159084b370c37a64cfb480"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#3",
+          "chunk_index": 3,
+          "page_start": 1,
+          "page_end": 1,
+          "character_count": 260,
+          "content_sha256": "3e3719b21ff3b8533f8b0298830f00cd7afc3b6f8bebc421f7b302107a3ba479"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#4",
+          "chunk_index": 4,
+          "page_start": 2,
+          "page_end": 2,
+          "character_count": 214,
+          "content_sha256": "6bdaedc29d969cdcf1fab943556878e21d45f944ec2327765cf04da2a3528917"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#5",
+          "chunk_index": 5,
+          "page_start": 2,
+          "page_end": 2,
+          "character_count": 439,
+          "content_sha256": "e7e98534aaba08bfc02241091e69eae38285c5bf6c102e75317495b35e009d06"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#6",
+          "chunk_index": 6,
+          "page_start": 2,
+          "page_end": 2,
+          "character_count": 21,
+          "content_sha256": "269a1b35e79e3705dd22a3ab70020d68ba3ebfadecd9ae0d6197921822dbf368"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#7",
+          "chunk_index": 7,
+          "page_start": 3,
+          "page_end": 3,
+          "character_count": 489,
+          "content_sha256": "591ed603d416044b9791ae1d824b7a9b2742cc6d001bc154821c78e8935f7e52"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#8",
+          "chunk_index": 8,
+          "page_start": 3,
+          "page_end": 3,
+          "character_count": 600,
+          "content_sha256": "7856a3391c8fb9f907b9fa28437d8fbe38a18091efc4f46aac220341a708d0d1"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#9",
+          "chunk_index": 9,
+          "page_start": 3,
+          "page_end": 3,
+          "character_count": 235,
+          "content_sha256": "b3ef57a9e7a4c9725d2701444225655774c556bf3de0b064334dcc5baf4ca40b"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#10",
+          "chunk_index": 10,
+          "page_start": 4,
+          "page_end": 4,
+          "character_count": 800,
+          "content_sha256": "55d2c1a9c38bdd84aca7369a33b86ecbcd0b1f3a44eddfb8ba4201874d525e40"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#11",
+          "chunk_index": 11,
+          "page_start": 4,
+          "page_end": 4,
+          "character_count": 181,
+          "content_sha256": "ac28301ba4e1aaa837aa788b1c8e8f2e02c9b8cd8032d87511cfdc3b7a4eecd7"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#12",
+          "chunk_index": 12,
+          "page_start": 4,
+          "page_end": 4,
+          "character_count": 137,
+          "content_sha256": "3d729224e5c76b66447a196382b303e076c52756b3118258cbe79867a13496cf"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#13",
+          "chunk_index": 13,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 516,
+          "content_sha256": "6b50b2ed944b1836ebb591a0afb0e3f0265db3cdfba414e8655edb0be6cd6a6e"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#14",
+          "chunk_index": 14,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 800,
+          "content_sha256": "de38dc14de521d1d992c5209261ef641649b3955e87b1b81ff6a0a594c5ac4e1"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#15",
+          "chunk_index": 15,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 580,
+          "content_sha256": "65f873beaa995e62ddd1ed6e5f2b4699b84542526dd7eed94abaa56d46596c16"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#16",
+          "chunk_index": 16,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 118,
+          "content_sha256": "357254c2ee69e27865aae504c7ac81e768297688141402552c6f2dd86f4074a7"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#17",
+          "chunk_index": 17,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 21,
+          "content_sha256": "792b3cf85a43fde8b9f702a28b529bf48a8bee3d53d7bbbc27a2433cad91e7a1"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#18",
+          "chunk_index": 18,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 52,
+          "content_sha256": "f239fb25a6bcef77cfbc69d8b29438cca2010cc073c7ddea4c96f196ee4ab057"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#19",
+          "chunk_index": 19,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 39,
+          "content_sha256": "f81c7025253312e1e25e92d6d1339fcf3639803771ac7ce0c06b76bf443c2dcd"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#20",
+          "chunk_index": 20,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 28,
+          "content_sha256": "d77c77f6741b92809e7baeff964debc3a4003d5b3cc4457b113e383e9069854a"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#21",
+          "chunk_index": 21,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 48,
+          "content_sha256": "7f718e3d64b3bc458cbb784eaeb91cc90ad0133eed15fe0724df436d759f38ad"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#22",
+          "chunk_index": 22,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 37,
+          "content_sha256": "084d7e78781b48be6d2f39f804c26100ef0da2d9c45e6b3ece498f6440d9b294"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#23",
+          "chunk_index": 23,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 33,
+          "content_sha256": "5fefbf4a7dcce603e307c4178d047aab0ab8a225299cdb9b57ade410d3077d25"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#24",
+          "chunk_index": 24,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 30,
+          "content_sha256": "fa6a60d23e77167df53ce5731593694d2c1ab292bbc4be42a8aba49c171925bf"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#25",
+          "chunk_index": 25,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 770,
+          "content_sha256": "ffaabbaf9df5341674b10d1d7c9bf7b479c42ff4dbcd710d5240e7997bc62415"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#26",
+          "chunk_index": 26,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 70,
+          "content_sha256": "4ef4a0c4d32ae1b2b8304bec9be2baa57fa3c77941e789d4419acbbec9454456"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#27",
+          "chunk_index": 27,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 335,
+          "content_sha256": "28dd0e9a914285a966ef73d39b79d8f85e207e3880d7fbc10ca00088991769be"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#28",
+          "chunk_index": 28,
+          "page_start": 7,
+          "page_end": 7,
+          "character_count": 800,
+          "content_sha256": "73fea1b64dabd836b5cd66845d1685639e50e504351d26e2576d33b6e03fd6b1"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#29",
+          "chunk_index": 29,
+          "page_start": 7,
+          "page_end": 7,
+          "character_count": 800,
+          "content_sha256": "eb9fd99205fe7af96b6a3c397501009615b97e193d17cf3206c6671c5116d666"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#30",
+          "chunk_index": 30,
+          "page_start": 7,
+          "page_end": 7,
+          "character_count": 263,
+          "content_sha256": "cf3cc1074616775ea8c6e8b57a8dcab8517534a2bbc28fbd81a3df991833ece3"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#31",
+          "chunk_index": 31,
+          "page_start": 8,
+          "page_end": 8,
+          "character_count": 799,
+          "content_sha256": "c53728c10b4dc39e58e1f43a11cb8086fce474f950af7975b660941d711c5ca5"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#32",
+          "chunk_index": 32,
+          "page_start": 8,
+          "page_end": 8,
+          "character_count": 800,
+          "content_sha256": "f5237778f5a9a8358a23a033a63170619edc1598ff6b85c8a01eba842c56601d"
+        },
+        {
+          "id": "Chapter3_Processes_Notes.pdf#33",
+          "chunk_index": 33,
+          "page_start": 8,
+          "page_end": 8,
+          "character_count": 487,
+          "content_sha256": "af70b1faab8e3a62ae92a212d2967cf979aba6aea1e1c976b908ef523a18a064"
+        }
+      ]
+    },
+    {
+      "file": "test-material/Chapter5_CPU_Scheduling_Notes.pdf",
+      "file_size_bytes": 573825,
+      "file_sha256": "3778ce3e44c1d21f5bd718745eb3fec4cf440312942acacb0c2da0262f95f898",
+      "page_count": 9,
+      "extracted_character_count": 11770,
+      "chunk_count": 28,
+      "chunks": [
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#0",
+          "chunk_index": 0,
+          "page_start": 1,
+          "page_end": 1,
+          "character_count": 657,
+          "content_sha256": "6aec3289b11881d9489cbca90ff3812ecddcc11ea2ac4ccb407abc371dede049"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#1",
+          "chunk_index": 1,
+          "page_start": 1,
+          "page_end": 1,
+          "character_count": 615,
+          "content_sha256": "c5518fd1b3837c637f5a48a7e778cbdddbe48fba4c244cde5b58a436a9a20bb3"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#2",
+          "chunk_index": 2,
+          "page_start": 2,
+          "page_end": 2,
+          "character_count": 800,
+          "content_sha256": "ba9272103abf08bae8d01e5401e761c5b3d6f494fd07e5be488431ca0f444ca7"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#3",
+          "chunk_index": 3,
+          "page_start": 2,
+          "page_end": 2,
+          "character_count": 800,
+          "content_sha256": "e26a535cb28289715a1d4f41c2f74fb9c24fb0c282c8397a0256e5acc0af7f84"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#4",
+          "chunk_index": 4,
+          "page_start": 2,
+          "page_end": 2,
+          "character_count": 127,
+          "content_sha256": "7e5d7e86d1a6620c01237aaac9c62d7036634c0b579df7e36957dcf14cd1336a"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#5",
+          "chunk_index": 5,
+          "page_start": 2,
+          "page_end": 2,
+          "character_count": 28,
+          "content_sha256": "dc63d4778b22821dbe82ee3172168c4b84ad9e507e98007be23c1373172f494b"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#6",
+          "chunk_index": 6,
+          "page_start": 3,
+          "page_end": 3,
+          "character_count": 553,
+          "content_sha256": "475d1f76e8fdf906ddf2133bc89a920f7e7141a48c6119e887c1a2c523c1174d"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#7",
+          "chunk_index": 7,
+          "page_start": 4,
+          "page_end": 4,
+          "character_count": 491,
+          "content_sha256": "4743647ab463d8ecb69fdd31a777343f0d0303846d2207802f18a6662b112edd"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#8",
+          "chunk_index": 8,
+          "page_start": 4,
+          "page_end": 4,
+          "character_count": 800,
+          "content_sha256": "d9538f62621b67ff25a5251a335a34a0e12e42384cfb5b732ad861b432dfa211"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#9",
+          "chunk_index": 9,
+          "page_start": 4,
+          "page_end": 4,
+          "character_count": 722,
+          "content_sha256": "572af13a3fbcb461fb73cb4d64238ea68c55e8ffa01d3fff3ea570722e3f54f6"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#10",
+          "chunk_index": 10,
+          "page_start": 4,
+          "page_end": 4,
+          "character_count": 22,
+          "content_sha256": "d9bf000c2bf6b987c3219363bd370eaa5fb5f6b680a4c2f05132b9e750fb358b"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#11",
+          "chunk_index": 11,
+          "page_start": 5,
+          "page_end": 5,
+          "character_count": 719,
+          "content_sha256": "cec4743703a48b3f5d1868a4f61aeee147ecc68f724edbd03a75fb0655ae7aec"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#12",
+          "chunk_index": 12,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 800,
+          "content_sha256": "55f0f458830562be400c72e0f54af18e8425ae0dddc4ab7e33879461514f694e"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#13",
+          "chunk_index": 13,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 214,
+          "content_sha256": "27718b2a509b292f018b6a45d7694878253d84ecad963ff4465a5febe00f10b0"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#14",
+          "chunk_index": 14,
+          "page_start": 6,
+          "page_end": 6,
+          "character_count": 103,
+          "content_sha256": "1368efeed0a24030a944233119cbcf92295383978e41b9f25c060b72166f9048"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#15",
+          "chunk_index": 15,
+          "page_start": 7,
+          "page_end": 7,
+          "character_count": 799,
+          "content_sha256": "79c57b5c63e85576ebcb4a87fdec59d2dbef03f82b117a86e4dfa13680b52f75"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#16",
+          "chunk_index": 16,
+          "page_start": 7,
+          "page_end": 7,
+          "character_count": 799,
+          "content_sha256": "f88622c1f2871d365cb37705e005be7c65afaf302d1a93c2470bf0c0859f172f"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#17",
+          "chunk_index": 17,
+          "page_start": 7,
+          "page_end": 7,
+          "character_count": 449,
+          "content_sha256": "acc397a354f3b1d4f521e5814d48541a0dccbf055c8e50d40f8b82f264daaeb2"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#18",
+          "chunk_index": 18,
+          "page_start": 8,
+          "page_end": 8,
+          "character_count": 800,
+          "content_sha256": "3b4e05e088f415a91166ac48ab74bc47adc3eaed01e57fa9a586938d7cf90a72"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#19",
+          "chunk_index": 19,
+          "page_start": 8,
+          "page_end": 8,
+          "character_count": 799,
+          "content_sha256": "3c7fb31b195f08a0cc8373695a4fc0ebebd5746f04d4989dde94a2bd34012973"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#20",
+          "chunk_index": 20,
+          "page_start": 8,
+          "page_end": 8,
+          "character_count": 409,
+          "content_sha256": "f63cd0946fa274d06b56193b7931623400752b18936438974785430398b59480"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#21",
+          "chunk_index": 21,
+          "page_start": 9,
+          "page_end": 9,
+          "character_count": 64,
+          "content_sha256": "bdc99c076ec12f1275b181759dd562d621399d2cc134cefbf9de249a5e83caa0"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#22",
+          "chunk_index": 22,
+          "page_start": 9,
+          "page_end": 9,
+          "character_count": 38,
+          "content_sha256": "0ba5ba0d4d0a34cb2bf2b6ad17f45070e6580f58dff65fadeddabec69ef740a7"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#23",
+          "chunk_index": 23,
+          "page_start": 9,
+          "page_end": 9,
+          "character_count": 45,
+          "content_sha256": "cc6298f89e0ff0d6a4a9860fac642bbb6745b7603d3f505cda4f142e90ebb544"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#24",
+          "chunk_index": 24,
+          "page_start": 9,
+          "page_end": 9,
+          "character_count": 45,
+          "content_sha256": "3baacac710d2fcb0a67e15cb59a7c8357baa622cdf829f3cb217886319050470"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#25",
+          "chunk_index": 25,
+          "page_start": 9,
+          "page_end": 9,
+          "character_count": 238,
+          "content_sha256": "19673db8178e6c33ae1fb37d63156e20f290ddff9dc5f08fb99cf4cd0b7711df"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#26",
+          "chunk_index": 26,
+          "page_start": 9,
+          "page_end": 9,
+          "character_count": 93,
+          "content_sha256": "6c71cd62ebf06af686ce77a7c18204b4a41a4bc21f5334992c4e475a2ddd39db"
+        },
+        {
+          "id": "Chapter5_CPU_Scheduling_Notes.pdf#27",
+          "chunk_index": 27,
+          "page_start": 9,
+          "page_end": 9,
+          "character_count": 379,
+          "content_sha256": "287950314fe11ec513b23db316d9f9a4d178d20e020cb19febf51496413be441"
+        }
+      ]
+    }
+  ]
+}

@@ -8,6 +8,7 @@ if (!JWT_SECRET) {
 }
 const secretKey = new TextEncoder().encode(JWT_SECRET);
 
+// Keep these legacy cookie names aligned with auth.ts so existing sessions survive.
 const STUDENT_COOKIE_NAME = 'siksha_student_session';
 const ADMIN_COOKIE_NAME = 'siksha_admin_session';
 
@@ -54,7 +55,8 @@ export async function proxy(req: NextRequest) {
   const isStudentProtectedRoute =
     pathname.startsWith('/chat') ||
     pathname.startsWith('/resources') ||
-    pathname.startsWith('/exam');
+    pathname.startsWith('/exam') ||
+    pathname.startsWith('/flashcards');
 
   const studentToken = req.cookies.get(STUDENT_COOKIE_NAME)?.value;
   const studentUser = await verifyToken(studentToken);
@@ -87,5 +89,6 @@ export const config = {
     '/chat/:path*',
     '/resources/:path*',
     '/exam/:path*',
+    '/flashcards/:path*',
   ],
 };

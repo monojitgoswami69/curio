@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     // enrollment record is the single source of scope truth.
     let studentStream: string | undefined;
     let studentSem: string | undefined;
-    let studentSection: string | undefined;
+    let studentSection: string | null | undefined;
     let extraScopeBuilder: ExtraScopeBuilder | undefined;
 
     if (user.role === 'student') {
@@ -114,7 +114,10 @@ export async function POST(req: NextRequest) {
       scope: {
         stream: studentStream && studentStream !== 'All' ? studentStream : undefined,
         semester: studentSem && studentSem !== 'All' ? studentSem : undefined,
-        section: studentSection && studentSection !== 'All' ? studentSection : undefined,
+        section:
+          user.role === 'student'
+            ? studentSection && studentSection !== 'All' ? studentSection : null
+            : studentSection && studentSection !== 'All' ? studentSection : undefined,
         subject: reqSubject && reqSubject !== 'All Subjects' ? reqSubject : undefined,
         module: reqModule || undefined,
         fileName: reqFileName || undefined,

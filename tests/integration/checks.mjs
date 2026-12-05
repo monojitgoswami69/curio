@@ -28,7 +28,7 @@ const cookieOf = (res) => res.setCookie.find((s) => s.startsWith('siksha_'))?.sp
 const VEC = '[' + '0.1,'.repeat(383) + '0.1]';
 
 try {
-  const admin = await call('/admin/login', { method: 'POST', body: { email: 'admin@sikshasaathi.in', password: 'integration-admin-123' } });
+  const admin = await call('/admin/login', { method: 'POST', body: { email: 'admin@curio.test', password: 'integration-admin-123' } });
   const adminCookie = cookieOf(admin);
   check('admin login', admin.status === 200 && adminCookie);
   check('no token in login body', !('token' in (admin.data || {})));
@@ -47,7 +47,7 @@ try {
   // fixture: doc + chunks + quiz
   const doc = (await pool.query(
     `INSERT INTO documents (title, file_name, storage_provider, stream, semester, section, subject, uploaded_by, uploader_email, status)
-     VALUES ('Int Doc', 'int.pdf', 'local', 'cse', '1', 'cse1', 'AI', $1, 'admin@sikshasaathi.in', 'ready') RETURNING id`,
+     VALUES ('Int Doc', 'int.pdf', 'local', 'cse', '1', 'cse1', 'AI', $1, 'admin@curio.test', 'ready') RETURNING id`,
     [admin.data.uid]
   )).rows[0].id;
   const chunk = (await pool.query(

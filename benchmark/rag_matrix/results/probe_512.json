@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "health": {
+    "status": "ready",
+    "model": "intfloat/e5-small-v2",
+    "dim": 384,
+    "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "reranker_ready": false,
+    "uptime_s": 37.7
+  },
+  "startup_s": 0.005,
+  "document_batch_count": 256,
+  "dimension": 384,
+  "batch_model_ms": 4121.09,
+  "batch_wall_ms": 4166.8,
+  "query_count": 100,
+  "query_http_ms": {
+    "mean": 69.458,
+    "median": 85.843,
+    "max": 195.047
+  },
+  "cache_recheck": true,
+  "service_metrics": {
+    "cache_hits": 1,
+    "cache_misses": 100,
+    "cache_size": 100,
+    "cache_max_size": 2000,
+    "cache_hit_rate": 0.0099,
+    "total_requests": 102,
+    "model": "intfloat/e5-small-v2",
+    "dim": 384,
+    "uptime_s": 48.8
+  },
+  "docker_cap_validation": {
+    "memory_limit_bytes": 536870912,
+    "swap_limit_bytes": 536870912,
+    "samples": 31,
+    "sample_interval_s": "about 1",
+    "memory_peak_mib": 508.2,
+    "memory_peak_headroom_mib": 3.8,
+    "cpu_peak_percent": 210.74,
+    "oom_killed": false,
+    "raw_file": "results/probe_512.docker_stats.csv"
+  }
+}

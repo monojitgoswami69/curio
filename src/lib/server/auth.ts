@@ -18,6 +18,7 @@ const secretKey = new TextEncoder().encode(JWT_SECRET);
 const googleClient = new OAuth2Client(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 const BCRYPT_ROUNDS = parseInt(process.env.BCRYPT_ROUNDS || '10', 10);
 
+// Preserve existing session cookies across the product rebrand.
 export const STUDENT_COOKIE_NAME = 'siksha_student_session';
 export const ADMIN_COOKIE_NAME = 'siksha_admin_session';
 

@@ -1,4 +1,6 @@
 fastapi>=0.115.0
+# FastAPI 0.165.1 passes the logger version and provider positionally.
+opentelemetry-api==1.45.3
 uvicorn[standard]>=0.30.0
 sentence-transformers>=3.0.0
 torch>=2.0.0

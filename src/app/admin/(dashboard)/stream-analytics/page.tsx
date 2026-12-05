@@ -16,7 +16,6 @@ export default function StreamAnalyticsPage() {
       chunk_count: number;
       student_count: number;
       query_density: number;
-      proficiency_score: number;
       pending_doubts: number;
     }>;
   }>({
@@ -68,7 +67,7 @@ export default function StreamAnalyticsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Stream & Department Analytics</h1>
           <p className="text-xs text-neutral-500 mt-1">
-            Department-wide breakdown of student questions, chunk density, and conceptual proficiency.
+            Department-wide counts of student questions, content chunks, and derived query activity indicators.
           </p>
         </div>
 
@@ -139,7 +138,6 @@ export default function StreamAnalyticsPage() {
                   <th className="py-3 px-4">Active Students</th>
                   <th className="py-3 px-4">Content Chunks</th>
                   <th className="py-3 px-4">Query Density</th>
-                  <th className="py-3 px-4">Proficiency Score</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -153,33 +151,6 @@ export default function StreamAnalyticsPage() {
                     <td className="py-3.5 px-4 text-neutral-600">{sub.student_count} students</td>
                     <td className="py-3.5 px-4 text-neutral-600">{sub.chunk_count} chunks</td>
                     <td className="py-3.5 px-4 font-mono text-neutral-700">{sub.query_density} q/chunk</td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`font-bold ${
-                            sub.proficiency_score >= 75
-                              ? 'text-emerald-600'
-                              : sub.proficiency_score >= 60
-                              ? 'text-amber-600'
-                              : 'text-rose-600'
-                          }`}
-                        >
-                          {sub.proficiency_score}%
-                        </span>
-                        <div className="w-20 bg-neutral-100 h-1.5 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              sub.proficiency_score >= 75
-                                ? 'bg-emerald-500'
-                                : sub.proficiency_score >= 60
-                                ? 'bg-amber-500'
-                                : 'bg-rose-500'
-                            }`}
-                            style={{ width: `${sub.proficiency_score}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
                   </tr>
                 ))}
               </tbody>

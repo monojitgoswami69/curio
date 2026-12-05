@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     r2_account_id: str = Field(default="", alias="R2_ACCOUNT_ID")
     r2_access_key_id: str = Field(default="", alias="R2_ACCESS_KEY_ID")
     r2_secret_access_key: str = Field(default="", alias="R2_SECRET_ACCESS_KEY")
+    # Legacy fallback retains access to existing R2 objects.
     r2_bucket_name: str = Field(default="siksha-saathi", alias="R2_BUCKET_NAME")
 
 

@@ -62,7 +62,7 @@ const pool = new pg.Pool({
 });
 
 async function reset() {
-  console.log('⚠️ WARNING: Dropping all Siksha Saathi application tables...\n');
+  console.log('⚠️ WARNING: Dropping all Curio application tables...\n');
   const client = await pool.connect();
 
   try {

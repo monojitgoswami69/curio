@@ -1,5 +1,5 @@
 """
-Siksha Saathi — Optimized Python Ingestion Worker (long-running).
+Curio — Optimized Python Ingestion Worker (long-running).
 
 Polls `ingestion_jobs` queue (FOR UPDATE SKIP LOCKED), downloads the
 uploaded file, runs extraction → chunking → batch local embeddings →
@@ -29,7 +29,7 @@ from .config import get_settings
 from .db import query, execute, transaction, close_pool
 from .storage import download_file
 from .pipeline import extract_document
-from .chunking import chunk_extracted_document
+from .chunking import MIN_TEXT_CHUNK_CHARS, chunk_extracted_document
 from .embeddings import embed_texts_via_service, format_vector, get_model_dim, wait_for_service
 from .concepts import extract_concepts
 
@@ -230,6 +230,11 @@ async def process_job(job: dict) -> dict:
         timings["chunk_count"] = len(chunks)
 
         if not chunks:
+            text_length = len(extraction.full_text.strip())
+            if 0 < text_length < MIN_TEXT_CHUNK_CHARS:
+                raise RuntimeError(
+                    f"Text is too short to index. Add at least {MIN_TEXT_CHUNK_CHARS} characters of text and upload again."
+                )
             raise RuntimeError("Failed to generate chunks.")
 
         # 3b. Key-concept glossary (best-effort enhancement — never blocks

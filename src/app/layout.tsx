@@ -6,7 +6,7 @@ import { AdminAuthProvider } from '@/context/AdminAuthContext';
 import { ChatProvider } from '@/context/ChatContext';
 
 export const metadata: Metadata = {
-  title: 'Siksha Saathi - AI Academic Intelligence & Socratic Tutor',
+  title: 'Curio - AI Academic Intelligence & Socratic Tutor',
   description: 'Production-grade AI Academic Intelligence and Socratic Tutoring platform for college students and faculty.',
 };
 

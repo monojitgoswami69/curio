@@ -146,7 +146,7 @@ function LoginPageInner() {
       <nav className="absolute top-0 left-0 w-full flex justify-between items-center p-4 px-6 md:px-10 z-50">
         <div className="flex items-center gap-2 text-slate-600 transition-colors">
           <span className="material-symbols-outlined text-xl">school</span>
-          <span className="font-medium text-lg tracking-tight font-headline">Siksha Saathi</span>
+          <span className="font-medium text-lg tracking-tight font-headline">Curio</span>
         </div>
         <Link
           href="/admin/login"

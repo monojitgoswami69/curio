@@ -1,0 +1,44 @@
+{
+  "timestamp_utc": "2026-12-03T16:11:26+00:00",
+  "git_commit": "573991dd3d087e2653f4674aad4cf42c38e9f169",
+  "os": "macOS-27.2.1-arm64-arm-64bit",
+  "architecture": "arm64",
+  "processor": "Apple M5",
+  "physical_memory_bytes": 17179869184,
+  "python": "3.9.6 (default, Oct 19 2026, 19:18:13) \n[Clang 21.0.0 (clang-2100.4.1.1)]",
+  "node": "v26.13.1",
+  "npm": "11.20.0",
+  "torch_backend_capabilities": {
+    "version": "2.8.0",
+    "mps_built": true,
+    "mps_available": true,
+    "cuda_available": false
+  },
+  "packages": {
+    "sentence-transformers": "5.1.2",
+    "torch": "2.8.0",
+    "numpy": "2.0.2",
+    "fastapi": "0.128.8",
+    "uvicorn": "0.39.0",
+    "PyMuPDF": "1.26.5",
+    "Pillow": "11.3.0",
+    "pytesseract": "0.3.13",
+    "psycopg": "3.2.13",
+    "httpx": "0.28.1",
+    "pydantic-settings": "2.11.0",
+    "mammoth": "1.12.1",
+    "python-pptx": "1.0.2"
+  },
+  "node_packages": {
+    "next": "16.3.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "typescript": "6.0.3",
+    "drizzle-orm": "0.45.2",
+    "pg": "8.23.0",
+    "@google/generative-ai": "0.24.1",
+    "@neondatabase/serverless": "1.1.0"
+  },
+  "execution": "native Python venv; in-process Uvicorn on loopback; Docker not used",
+  "network_policy": "Hugging Face offline mode forced; no external API calls"
+}

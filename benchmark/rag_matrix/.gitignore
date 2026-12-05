@@ -1,0 +1,11 @@
+data/
+hf_cache/
+results/*
+!results/summary.json
+!results/current_rerank.json
+!results/small_rerank.json
+!results/current_no_rerank.json
+!results/small_no_rerank.json
+!results/probe_512.json
+!results/*.docker_stats.csv
+__pycache__/

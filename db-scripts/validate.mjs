@@ -61,7 +61,7 @@ const pool = new pg.Pool({
 });
 
 async function validate() {
-  console.log('🔍 Starting Siksha Saathi Database Validation...\n');
+  console.log('🔍 Starting Curio Database Validation...\n');
   const startTime = Date.now();
   const client = await pool.connect();
 

@@ -11,6 +11,8 @@ from typing import Optional
 
 from .pipeline import ExtractionResult
 
+MIN_TEXT_CHUNK_CHARS = 21  # Existing rule accepts chunks longer than 20 characters.
+
 
 @dataclass
 class DocumentChunk:
@@ -87,7 +89,7 @@ def chunk_extracted_document(
             while start < len(para_text):
                 end = min(start + chunk_size, len(para_text))
                 chunk_text = para_text[start:end].strip()
-                if len(chunk_text) > 20:
+                if len(chunk_text) >= MIN_TEXT_CHUNK_CHARS:
                     raw_chunks.append({
                         "text": chunk_text,
                         "page_start": page.page_number,
@@ -108,7 +110,7 @@ def chunk_extracted_document(
         while start < len(text):
             end = min(start + chunk_size, len(text))
             chunk_text = text[start:end].strip()
-            if len(chunk_text) > 20:
+            if len(chunk_text) >= MIN_TEXT_CHUNK_CHARS:
                 raw_chunks.append({
                     "text": chunk_text,
                     "page_start": 1,

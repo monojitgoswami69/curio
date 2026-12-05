@@ -1,0 +1,43 @@
+{
+  "test_date": "2026-12-03",
+  "git_commit": "573991dd3d087e2653f4674aad4cf42c38e9f169",
+  "checks": [
+    {
+      "name": "TypeScript type check",
+      "command": "npm run lint",
+      "status": "passed",
+      "duration_seconds": 1.02,
+      "pass_count": null,
+      "failure_count": 0,
+      "notes": "package.json maps lint to tsc --noEmit; command exited 0."
+    },
+    {
+      "name": "Unit tests",
+      "command": "node --import tsx --test tests/*.test.ts",
+      "status": "passed",
+      "duration_seconds": 5.163170333,
+      "pass_count": 7,
+      "failure_count": 0,
+      "notes": "Two test suites. Reranker client test exercises offline fallback; the reachable-service ranking assertion is conditional and does not prove live cross-encoder inference."
+    },
+    {
+      "name": "Production build",
+      "command": "JWT_SECRET=phase2-benchmark-local /usr/bin/time -p npm run build",
+      "status": "passed_with_warnings",
+      "duration_seconds_real": 3.66,
+      "pass_count": null,
+      "failure_count": 0,
+      "warning_count": 7,
+      "notes": "Next.js 16.3.1 build and TypeScript phase completed. Seven Turbopack dynamic-filesystem tracing warnings concerned filesystem access in the document-file route and storage-related code."
+    },
+    {
+      "name": "Integration checks",
+      "command": "Not run",
+      "status": "blocked",
+      "duration_seconds": null,
+      "pass_count": null,
+      "failure_count": null,
+      "notes": "No isolated PostgreSQL/pgvector service or Docker daemon was available. scripts/run-integration.sh binds fixed local ports, uses a fixed container name, and its EXIT cleanup force-removes the container and volumes; it was not launched to avoid affecting unrelated local state."
+    }
+  ]
+}

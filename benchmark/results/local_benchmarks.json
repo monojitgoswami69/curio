@@ -1,0 +1,1318 @@
+{
+  "timestamp_utc": "2026-12-03T16:11:27+00:00",
+  "git_commit": "573991dd3d087e2653f4674aad4cf42c38e9f169",
+  "embedding": {
+    "status": "measured",
+    "model": "intfloat/multilingual-e5-small",
+    "dimensions": 384,
+    "device": "mps:0",
+    "configured_batch_size": 32,
+    "reranker_enabled": false,
+    "model_load_time_s_from_service_model_info": 0.649,
+    "service_startup_to_ready_ms": 777.94,
+    "memory_rss_before_service_start_mb": 348.359,
+    "memory_rss_after_model_load_and_startup_warmup_mb": 725.0,
+    "memory_method": "current process RSS (psutil if installed; otherwise macOS ps output)",
+    "uncached_query_model_latency_ms": {
+      "n": 50,
+      "p50": 6.48,
+      "p95": 10.66,
+      "mean": 7.473,
+      "min": 6.1,
+      "max": 29.6
+    },
+    "uncached_query_wall_latency_ms": {
+      "n": 50,
+      "p50": 6.9721,
+      "p95": 11.3745,
+      "mean": 7.9901,
+      "min": 6.5461,
+      "max": 30.7341
+    },
+    "uncached_query_observations": [
+      {
+        "sample": 1,
+        "cache_key": "unique-001",
+        "cached": false,
+        "service_model_latency_ms": 29.6,
+        "http_wall_latency_ms": 30.7341
+      },
+      {
+        "sample": 2,
+        "cache_key": "unique-002",
+        "cached": false,
+        "service_model_latency_ms": 23.76,
+        "http_wall_latency_ms": 24.6408
+      },
+      {
+        "sample": 3,
+        "cache_key": "unique-003",
+        "cached": false,
+        "service_model_latency_ms": 10.66,
+        "http_wall_latency_ms": 11.3745
+      },
+      {
+        "sample": 4,
+        "cache_key": "unique-004",
+        "cached": false,
+        "service_model_latency_ms": 8.04,
+        "http_wall_latency_ms": 8.671
+      },
+      {
+        "sample": 5,
+        "cache_key": "unique-005",
+        "cached": false,
+        "service_model_latency_ms": 7.76,
+        "http_wall_latency_ms": 8.4175
+      },
+      {
+        "sample": 6,
+        "cache_key": "unique-006",
+        "cached": false,
+        "service_model_latency_ms": 7.12,
+        "http_wall_latency_ms": 7.718
+      },
+      {
+        "sample": 7,
+        "cache_key": "unique-007",
+        "cached": false,
+        "service_model_latency_ms": 7.69,
+        "http_wall_latency_ms": 8.2928
+      },
+      {
+        "sample": 8,
+        "cache_key": "unique-008",
+        "cached": false,
+        "service_model_latency_ms": 6.85,
+        "http_wall_latency_ms": 7.4356
+      },
+      {
+        "sample": 9,
+        "cache_key": "unique-009",
+        "cached": false,
+        "service_model_latency_ms": 6.79,
+        "http_wall_latency_ms": 7.3185
+      },
+      {
+        "sample": 10,
+        "cache_key": "unique-010",
+        "cached": false,
+        "service_model_latency_ms": 6.41,
+        "http_wall_latency_ms": 6.904
+      },
+      {
+        "sample": 11,
+        "cache_key": "unique-011",
+        "cached": false,
+        "service_model_latency_ms": 7.06,
+        "http_wall_latency_ms": 7.5444
+      },
+      {
+        "sample": 12,
+        "cache_key": "unique-012",
+        "cached": false,
+        "service_model_latency_ms": 6.18,
+        "http_wall_latency_ms": 6.6547
+      },
+      {
+        "sample": 13,
+        "cache_key": "unique-013",
+        "cached": false,
+        "service_model_latency_ms": 6.44,
+        "http_wall_latency_ms": 6.9189
+      },
+      {
+        "sample": 14,
+        "cache_key": "unique-014",
+        "cached": false,
+        "service_model_latency_ms": 6.98,
+        "http_wall_latency_ms": 7.4418
+      },
+      {
+        "sample": 15,
+        "cache_key": "unique-015",
+        "cached": false,
+        "service_model_latency_ms": 6.38,
+        "http_wall_latency_ms": 6.8688
+      },
+      {
+        "sample": 16,
+        "cache_key": "unique-016",
+        "cached": false,
+        "service_model_latency_ms": 6.43,
+        "http_wall_latency_ms": 6.9023
+      },
+      {
+        "sample": 17,
+        "cache_key": "unique-017",
+        "cached": false,
+        "service_model_latency_ms": 6.53,
+        "http_wall_latency_ms": 7.0029
+      },
+      {
+        "sample": 18,
+        "cache_key": "unique-018",
+        "cached": false,
+        "service_model_latency_ms": 6.3,
+        "http_wall_latency_ms": 6.7628
+      },
+      {
+        "sample": 19,
+        "cache_key": "unique-019",
+        "cached": false,
+        "service_model_latency_ms": 6.51,
+        "http_wall_latency_ms": 6.9902
+      },
+      {
+        "sample": 20,
+        "cache_key": "unique-020",
+        "cached": false,
+        "service_model_latency_ms": 6.78,
+        "http_wall_latency_ms": 7.2853
+      },
+      {
+        "sample": 21,
+        "cache_key": "unique-021",
+        "cached": false,
+        "service_model_latency_ms": 6.35,
+        "http_wall_latency_ms": 6.8603
+      },
+      {
+        "sample": 22,
+        "cache_key": "unique-022",
+        "cached": false,
+        "service_model_latency_ms": 6.36,
+        "http_wall_latency_ms": 6.8161
+      },
+      {
+        "sample": 23,
+        "cache_key": "unique-023",
+        "cached": false,
+        "service_model_latency_ms": 7.02,
+        "http_wall_latency_ms": 7.4813
+      },
+      {
+        "sample": 24,
+        "cache_key": "unique-024",
+        "cached": false,
+        "service_model_latency_ms": 6.6,
+        "http_wall_latency_ms": 7.0592
+      },
+      {
+        "sample": 25,
+        "cache_key": "unique-025",
+        "cached": false,
+        "service_model_latency_ms": 6.16,
+        "http_wall_latency_ms": 6.6221
+      },
+      {
+        "sample": 26,
+        "cache_key": "unique-026",
+        "cached": false,
+        "service_model_latency_ms": 6.57,
+        "http_wall_latency_ms": 7.0292
+      },
+      {
+        "sample": 27,
+        "cache_key": "unique-027",
+        "cached": false,
+        "service_model_latency_ms": 6.36,
+        "http_wall_latency_ms": 6.8436
+      },
+      {
+        "sample": 28,
+        "cache_key": "unique-028",
+        "cached": false,
+        "service_model_latency_ms": 6.49,
+        "http_wall_latency_ms": 6.9155
+      },
+      {
+        "sample": 29,
+        "cache_key": "unique-029",
+        "cached": false,
+        "service_model_latency_ms": 6.37,
+        "http_wall_latency_ms": 6.8224
+      },
+      {
+        "sample": 30,
+        "cache_key": "unique-030",
+        "cached": false,
+        "service_model_latency_ms": 6.51,
+        "http_wall_latency_ms": 6.9721
+      },
+      {
+        "sample": 31,
+        "cache_key": "unique-031",
+        "cached": false,
+        "service_model_latency_ms": 6.43,
+        "http_wall_latency_ms": 6.9015
+      },
+      {
+        "sample": 32,
+        "cache_key": "unique-032",
+        "cached": false,
+        "service_model_latency_ms": 6.48,
+        "http_wall_latency_ms": 6.9432
+      },
+      {
+        "sample": 33,
+        "cache_key": "unique-033",
+        "cached": false,
+        "service_model_latency_ms": 6.35,
+        "http_wall_latency_ms": 6.8166
+      },
+      {
+        "sample": 34,
+        "cache_key": "unique-034",
+        "cached": false,
+        "service_model_latency_ms": 6.54,
+        "http_wall_latency_ms": 7.0281
+      },
+      {
+        "sample": 35,
+        "cache_key": "unique-035",
+        "cached": false,
+        "service_model_latency_ms": 6.51,
+        "http_wall_latency_ms": 6.9918
+      },
+      {
+        "sample": 36,
+        "cache_key": "unique-036",
+        "cached": false,
+        "service_model_latency_ms": 6.1,
+        "http_wall_latency_ms": 6.5461
+      },
+      {
+        "sample": 37,
+        "cache_key": "unique-037",
+        "cached": false,
+        "service_model_latency_ms": 6.67,
+        "http_wall_latency_ms": 7.1329
+      },
+      {
+        "sample": 38,
+        "cache_key": "unique-038",
+        "cached": false,
+        "service_model_latency_ms": 6.45,
+        "http_wall_latency_ms": 6.986
+      },
+      {
+        "sample": 39,
+        "cache_key": "unique-039",
+        "cached": false,
+        "service_model_latency_ms": 6.42,
+        "http_wall_latency_ms": 6.9509
+      },
+      {
+        "sample": 40,
+        "cache_key": "unique-040",
+        "cached": false,
+        "service_model_latency_ms": 6.48,
+        "http_wall_latency_ms": 6.9464
+      },
+      {
+        "sample": 41,
+        "cache_key": "unique-041",
+        "cached": false,
+        "service_model_latency_ms": 6.17,
+        "http_wall_latency_ms": 6.6476
+      },
+      {
+        "sample": 42,
+        "cache_key": "unique-042",
+        "cached": false,
+        "service_model_latency_ms": 6.34,
+        "http_wall_latency_ms": 6.7793
+      },
+      {
+        "sample": 43,
+        "cache_key": "unique-043",
+        "cached": false,
+        "service_model_latency_ms": 6.51,
+        "http_wall_latency_ms": 7.0069
+      },
+      {
+        "sample": 44,
+        "cache_key": "unique-044",
+        "cached": false,
+        "service_model_latency_ms": 6.59,
+        "http_wall_latency_ms": 7.062
+      },
+      {
+        "sample": 45,
+        "cache_key": "unique-045",
+        "cached": false,
+        "service_model_latency_ms": 6.47,
+        "http_wall_latency_ms": 6.9983
+      },
+      {
+        "sample": 46,
+        "cache_key": "unique-046",
+        "cached": false,
+        "service_model_latency_ms": 6.44,
+        "http_wall_latency_ms": 6.874
+      },
+      {
+        "sample": 47,
+        "cache_key": "unique-047",
+        "cached": false,
+        "service_model_latency_ms": 6.26,
+        "http_wall_latency_ms": 6.7671
+      },
+      {
+        "sample": 48,
+        "cache_key": "unique-048",
+        "cached": false,
+        "service_model_latency_ms": 6.33,
+        "http_wall_latency_ms": 6.7938
+      },
+      {
+        "sample": 49,
+        "cache_key": "unique-049",
+        "cached": false,
+        "service_model_latency_ms": 6.68,
+        "http_wall_latency_ms": 7.1498
+      },
+      {
+        "sample": 50,
+        "cache_key": "unique-050",
+        "cached": false,
+        "service_model_latency_ms": 6.37,
+        "http_wall_latency_ms": 6.8796
+      }
+    ],
+    "cached_query_wall_latency_ms": {
+      "n": 50,
+      "p50": 0.4037,
+      "p95": 0.4426,
+      "mean": 0.4084,
+      "min": 0.3704,
+      "max": 0.4583
+    },
+    "cached_query_observations": [
+      {
+        "sample": 1,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4286
+      },
+      {
+        "sample": 2,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4327
+      },
+      {
+        "sample": 3,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4183
+      },
+      {
+        "sample": 4,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4583
+      },
+      {
+        "sample": 5,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4079
+      },
+      {
+        "sample": 6,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4098
+      },
+      {
+        "sample": 7,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.392
+      },
+      {
+        "sample": 8,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4189
+      },
+      {
+        "sample": 9,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3925
+      },
+      {
+        "sample": 10,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4138
+      },
+      {
+        "sample": 11,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3905
+      },
+      {
+        "sample": 12,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3948
+      },
+      {
+        "sample": 13,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4396
+      },
+      {
+        "sample": 14,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4168
+      },
+      {
+        "sample": 15,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3903
+      },
+      {
+        "sample": 16,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3978
+      },
+      {
+        "sample": 17,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3829
+      },
+      {
+        "sample": 18,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.404
+      },
+      {
+        "sample": 19,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4426
+      },
+      {
+        "sample": 20,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4403
+      },
+      {
+        "sample": 21,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3704
+      },
+      {
+        "sample": 22,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4023
+      },
+      {
+        "sample": 23,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4113
+      },
+      {
+        "sample": 24,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4139
+      },
+      {
+        "sample": 25,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4037
+      },
+      {
+        "sample": 26,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4416
+      },
+      {
+        "sample": 27,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4112
+      },
+      {
+        "sample": 28,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3955
+      },
+      {
+        "sample": 29,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3859
+      },
+      {
+        "sample": 30,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3971
+      },
+      {
+        "sample": 31,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4102
+      },
+      {
+        "sample": 32,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3998
+      },
+      {
+        "sample": 33,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3947
+      },
+      {
+        "sample": 34,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4206
+      },
+      {
+        "sample": 35,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3963
+      },
+      {
+        "sample": 36,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4258
+      },
+      {
+        "sample": 37,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4082
+      },
+      {
+        "sample": 38,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.402
+      },
+      {
+        "sample": 39,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3837
+      },
+      {
+        "sample": 40,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3956
+      },
+      {
+        "sample": 41,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.385
+      },
+      {
+        "sample": 42,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4316
+      },
+      {
+        "sample": 43,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3936
+      },
+      {
+        "sample": 44,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4107
+      },
+      {
+        "sample": 45,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3954
+      },
+      {
+        "sample": 46,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.4442
+      },
+      {
+        "sample": 47,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3888
+      },
+      {
+        "sample": 48,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3996
+      },
+      {
+        "sample": 49,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.3902
+      },
+      {
+        "sample": 50,
+        "cache_key": "repeated-cache-hit",
+        "cached": true,
+        "service_model_latency_ms": 0.0,
+        "http_wall_latency_ms": 0.441
+      }
+    ],
+    "approx_http_overhead_uncached_ms": {
+      "n": 50,
+      "p50": 0.4776,
+      "p95": 0.7145,
+      "mean": 0.5171,
+      "min": 0.4255,
+      "max": 1.1341
+    },
+    "cache_before": {
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "cache_size": 0,
+      "cache_max_size": 2000,
+      "cache_hit_rate": 0.0,
+      "total_requests": 0,
+      "model": "intfloat/multilingual-e5-small",
+      "dim": 384,
+      "uptime_s": 0.8
+    },
+    "cache_after": {
+      "cache_hits": 50,
+      "cache_misses": 51,
+      "cache_size": 51,
+      "cache_max_size": 2000,
+      "cache_hit_rate": 0.495,
+      "total_requests": 131,
+      "model": "intfloat/multilingual-e5-small",
+      "dim": 384,
+      "uptime_s": 2.2
+    },
+    "cache_prime_response_cached": false,
+    "batch_results": [
+      {
+        "batch_size": 1,
+        "request_latency_ms": {
+          "n": 5,
+          "p50": 7.5418,
+          "p95": 20.5813,
+          "mean": 11.1178,
+          "min": 7.0692,
+          "max": 20.5813
+        },
+        "service_model_latency_ms": {
+          "n": 5,
+          "p50": 7.05,
+          "p95": 19.74,
+          "mean": 10.554,
+          "min": 6.6,
+          "max": 19.74
+        },
+        "throughput_per_request_texts_per_s": {
+          "n": 5,
+          "p50": 132.594,
+          "p95": 141.459,
+          "mean": 106.848,
+          "min": 48.588,
+          "max": 141.459
+        },
+        "observations": [
+          {
+            "repetition": 1,
+            "count": 1,
+            "http_wall_latency_ms": 20.5813,
+            "service_model_latency_ms": 19.74,
+            "throughput_texts_per_s": 48.588
+          },
+          {
+            "repetition": 2,
+            "count": 1,
+            "http_wall_latency_ms": 12.9575,
+            "service_model_latency_ms": 12.41,
+            "throughput_texts_per_s": 77.175
+          },
+          {
+            "repetition": 3,
+            "count": 1,
+            "http_wall_latency_ms": 7.5418,
+            "service_model_latency_ms": 7.05,
+            "throughput_texts_per_s": 132.594
+          },
+          {
+            "repetition": 4,
+            "count": 1,
+            "http_wall_latency_ms": 7.4391,
+            "service_model_latency_ms": 6.97,
+            "throughput_texts_per_s": 134.424
+          },
+          {
+            "repetition": 5,
+            "count": 1,
+            "http_wall_latency_ms": 7.0692,
+            "service_model_latency_ms": 6.6,
+            "throughput_texts_per_s": 141.459
+          }
+        ],
+        "total_texts": 5,
+        "elapsed_s": 0.055589,
+        "aggregate_throughput_texts_per_s": 89.946,
+        "repetitions": 5
+      },
+      {
+        "batch_size": 8,
+        "request_latency_ms": {
+          "n": 5,
+          "p50": 11.0952,
+          "p95": 41.6417,
+          "mean": 18.6504,
+          "min": 10.3795,
+          "max": 41.6417
+        },
+        "service_model_latency_ms": {
+          "n": 5,
+          "p50": 9.55,
+          "p95": 39.94,
+          "mean": 17.06,
+          "min": 8.81,
+          "max": 39.94
+        },
+        "throughput_per_request_texts_per_s": {
+          "n": 5,
+          "p50": 721.029,
+          "p95": 770.753,
+          "mean": 571.7264,
+          "min": 192.115,
+          "max": 770.753
+        },
+        "observations": [
+          {
+            "repetition": 1,
+            "count": 8,
+            "http_wall_latency_ms": 41.6417,
+            "service_model_latency_ms": 39.94,
+            "throughput_texts_per_s": 192.115
+          },
+          {
+            "repetition": 2,
+            "count": 8,
+            "http_wall_latency_ms": 19.7383,
+            "service_model_latency_ms": 18.11,
+            "throughput_texts_per_s": 405.304
+          },
+          {
+            "repetition": 3,
+            "count": 8,
+            "http_wall_latency_ms": 10.3795,
+            "service_model_latency_ms": 8.81,
+            "throughput_texts_per_s": 770.753
+          },
+          {
+            "repetition": 4,
+            "count": 8,
+            "http_wall_latency_ms": 11.0952,
+            "service_model_latency_ms": 9.55,
+            "throughput_texts_per_s": 721.029
+          },
+          {
+            "repetition": 5,
+            "count": 8,
+            "http_wall_latency_ms": 10.3973,
+            "service_model_latency_ms": 8.89,
+            "throughput_texts_per_s": 769.431
+          }
+        ],
+        "total_texts": 40,
+        "elapsed_s": 0.093252,
+        "aggregate_throughput_texts_per_s": 428.945,
+        "repetitions": 5
+      },
+      {
+        "batch_size": 16,
+        "request_latency_ms": {
+          "n": 5,
+          "p50": 15.0397,
+          "p95": 34.9132,
+          "mean": 18.9921,
+          "min": 14.6603,
+          "max": 34.9132
+        },
+        "service_model_latency_ms": {
+          "n": 5,
+          "p50": 12.27,
+          "p95": 32.18,
+          "mean": 16.306,
+          "min": 12.01,
+          "max": 32.18
+        },
+        "throughput_per_request_texts_per_s": {
+          "n": 5,
+          "p50": 1063.847,
+          "p95": 1091.387,
+          "mean": 944.5926,
+          "min": 458.279,
+          "max": 1091.387
+        },
+        "observations": [
+          {
+            "repetition": 1,
+            "count": 16,
+            "http_wall_latency_ms": 34.9132,
+            "service_model_latency_ms": 32.18,
+            "throughput_texts_per_s": 458.279
+          },
+          {
+            "repetition": 2,
+            "count": 16,
+            "http_wall_latency_ms": 15.0397,
+            "service_model_latency_ms": 12.25,
+            "throughput_texts_per_s": 1063.847
+          },
+          {
+            "repetition": 3,
+            "count": 16,
+            "http_wall_latency_ms": 14.6603,
+            "service_model_latency_ms": 12.01,
+            "throughput_texts_per_s": 1091.387
+          },
+          {
+            "repetition": 4,
+            "count": 16,
+            "http_wall_latency_ms": 14.9329,
+            "service_model_latency_ms": 12.27,
+            "throughput_texts_per_s": 1071.458
+          },
+          {
+            "repetition": 5,
+            "count": 16,
+            "http_wall_latency_ms": 15.4144,
+            "service_model_latency_ms": 12.82,
+            "throughput_texts_per_s": 1037.992
+          }
+        ],
+        "total_texts": 80,
+        "elapsed_s": 0.094961,
+        "aggregate_throughput_texts_per_s": 842.455,
+        "repetitions": 5
+      },
+      {
+        "batch_size": 32,
+        "request_latency_ms": {
+          "n": 5,
+          "p50": 23.0615,
+          "p95": 40.5671,
+          "mean": 26.45,
+          "min": 22.5597,
+          "max": 40.5671
+        },
+        "service_model_latency_ms": {
+          "n": 5,
+          "p50": 18.11,
+          "p95": 35.64,
+          "mean": 21.502,
+          "min": 17.55,
+          "max": 35.64
+        },
+        "throughput_per_request_texts_per_s": {
+          "n": 5,
+          "p50": 1387.592,
+          "p95": 1418.461,
+          "mean": 1274.9296,
+          "min": 788.816,
+          "max": 1418.461
+        },
+        "observations": [
+          {
+            "repetition": 1,
+            "count": 32,
+            "http_wall_latency_ms": 40.5671,
+            "service_model_latency_ms": 35.64,
+            "throughput_texts_per_s": 788.816
+          },
+          {
+            "repetition": 2,
+            "count": 32,
+            "http_wall_latency_ms": 22.5597,
+            "service_model_latency_ms": 17.55,
+            "throughput_texts_per_s": 1418.461
+          },
+          {
+            "repetition": 3,
+            "count": 32,
+            "http_wall_latency_ms": 23.4422,
+            "service_model_latency_ms": 18.54,
+            "throughput_texts_per_s": 1365.057
+          },
+          {
+            "repetition": 4,
+            "count": 32,
+            "http_wall_latency_ms": 23.0615,
+            "service_model_latency_ms": 18.11,
+            "throughput_texts_per_s": 1387.592
+          },
+          {
+            "repetition": 5,
+            "count": 32,
+            "http_wall_latency_ms": 22.6193,
+            "service_model_latency_ms": 17.67,
+            "throughput_texts_per_s": 1414.722
+          }
+        ],
+        "total_texts": 160,
+        "elapsed_s": 0.13225,
+        "aggregate_throughput_texts_per_s": 1209.831,
+        "repetitions": 5
+      },
+      {
+        "batch_size": 64,
+        "request_latency_ms": {
+          "n": 5,
+          "p50": 45.0186,
+          "p95": 45.1844,
+          "mean": 44.6039,
+          "min": 43.0008,
+          "max": 45.1844
+        },
+        "service_model_latency_ms": {
+          "n": 5,
+          "p50": 35.51,
+          "p95": 35.59,
+          "mean": 35.064,
+          "min": 33.47,
+          "max": 35.59
+        },
+        "throughput_per_request_texts_per_s": {
+          "n": 5,
+          "p50": 1421.635,
+          "p95": 1488.346,
+          "mean": 1435.3548,
+          "min": 1416.418,
+          "max": 1488.346
+        },
+        "observations": [
+          {
+            "repetition": 1,
+            "count": 64,
+            "http_wall_latency_ms": 45.1844,
+            "service_model_latency_ms": 35.56,
+            "throughput_texts_per_s": 1416.418
+          },
+          {
+            "repetition": 2,
+            "count": 64,
+            "http_wall_latency_ms": 45.1663,
+            "service_model_latency_ms": 35.59,
+            "throughput_texts_per_s": 1416.987
+          },
+          {
+            "repetition": 3,
+            "count": 64,
+            "http_wall_latency_ms": 43.0008,
+            "service_model_latency_ms": 33.47,
+            "throughput_texts_per_s": 1488.346
+          },
+          {
+            "repetition": 4,
+            "count": 64,
+            "http_wall_latency_ms": 45.0186,
+            "service_model_latency_ms": 35.51,
+            "throughput_texts_per_s": 1421.635
+          },
+          {
+            "repetition": 5,
+            "count": 64,
+            "http_wall_latency_ms": 44.6495,
+            "service_model_latency_ms": 35.19,
+            "throughput_texts_per_s": 1433.388
+          }
+        ],
+        "total_texts": 320,
+        "elapsed_s": 0.223019,
+        "aggregate_throughput_texts_per_s": 1434.852,
+        "repetitions": 5
+      },
+      {
+        "batch_size": 128,
+        "request_latency_ms": {
+          "n": 5,
+          "p50": 85.6813,
+          "p95": 92.5502,
+          "mean": 86.6854,
+          "min": 84.2051,
+          "max": 92.5502
+        },
+        "service_model_latency_ms": {
+          "n": 5,
+          "p50": 67.05,
+          "p95": 73.9,
+          "mean": 68.092,
+          "min": 65.57,
+          "max": 73.9
+        },
+        "throughput_per_request_texts_per_s": {
+          "n": 5,
+          "p50": 1493.908,
+          "p95": 1520.098,
+          "mean": 1478.2758,
+          "min": 1383.034,
+          "max": 1520.098
+        },
+        "observations": [
+          {
+            "repetition": 1,
+            "count": 128,
+            "http_wall_latency_ms": 92.5502,
+            "service_model_latency_ms": 73.9,
+            "throughput_texts_per_s": 1383.034
+          },
+          {
+            "repetition": 2,
+            "count": 128,
+            "http_wall_latency_ms": 85.7005,
+            "service_model_latency_ms": 67.18,
+            "throughput_texts_per_s": 1493.573
+          },
+          {
+            "repetition": 3,
+            "count": 128,
+            "http_wall_latency_ms": 85.6813,
+            "service_model_latency_ms": 67.05,
+            "throughput_texts_per_s": 1493.908
+          },
+          {
+            "repetition": 4,
+            "count": 128,
+            "http_wall_latency_ms": 85.2898,
+            "service_model_latency_ms": 66.76,
+            "throughput_texts_per_s": 1500.766
+          },
+          {
+            "repetition": 5,
+            "count": 128,
+            "http_wall_latency_ms": 84.2051,
+            "service_model_latency_ms": 65.57,
+            "throughput_texts_per_s": 1520.098
+          }
+        ],
+        "total_texts": 640,
+        "elapsed_s": 0.433427,
+        "aggregate_throughput_texts_per_s": 1476.604,
+        "repetitions": 5
+      }
+    ],
+    "limitations": [
+      "A fresh service process loaded model weights from the existing local Hugging Face cache; this is a cold process/model initialization measurement, not a cold download. Network access was disabled.",
+      "Loopback HTTP wall time includes client serialization and service overhead; inferred overhead is wall latency minus service-reported encode latency.",
+      "Batch throughput is measured through the local HTTP endpoint and includes JSON serialization and loopback transport."
+    ]
+  },
+  "ingestion": {
+    "status": "measured_partial_pipeline",
+    "documents": [
+      {
+        "document": "Chapter2_OS_Structures_Notes.pdf",
+        "fixture_type": "existing_text_pdf",
+        "file_size_bytes": 315881,
+        "pdf_pages": 6,
+        "extracted_characters": 11728,
+        "chunks": 21,
+        "ocr_processed_pages": 0,
+        "text_extraction_s_including_ocr": 0.0177,
+        "extraction_wall_s": 0.019167,
+        "separate_ocr_call_durations_s": [],
+        "ocr_time_s": 0,
+        "chunking_s": 9.7e-05,
+        "embedding_generation_s_http": 0.152991,
+        "embedding_throughput_chunks_per_s": 137.263,
+        "database_indexing_s": null,
+        "end_to_end_excluding_database_s": 0.172256,
+        "full_end_to_end_s": null,
+        "worker_chunk_parameters": {
+          "chunk_size_characters": 800,
+          "overlap_characters": 100
+        },
+        "extraction_subtimings": {
+          "pdf_open_s": 0.0011,
+          "text_extraction_s": 0.0177,
+          "ocr_pages": 0
+        }
+      },
+      {
+        "document": "1. OOPS.pdf",
+        "fixture_type": "existing_text_pdf",
+        "file_size_bytes": 333773,
+        "pdf_pages": 6,
+        "extracted_characters": 12104,
+        "chunks": 34,
+        "ocr_processed_pages": 0,
+        "text_extraction_s_including_ocr": 0.0157,
+        "extraction_wall_s": 0.016554,
+        "separate_ocr_call_durations_s": [],
+        "ocr_time_s": 0,
+        "chunking_s": 8.9e-05,
+        "embedding_generation_s_http": 0.198096,
+        "embedding_throughput_chunks_per_s": 171.634,
+        "database_indexing_s": null,
+        "end_to_end_excluding_database_s": 0.214739,
+        "full_end_to_end_s": null,
+        "worker_chunk_parameters": {
+          "chunk_size_characters": 800,
+          "overlap_characters": 100
+        },
+        "extraction_subtimings": {
+          "pdf_open_s": 0.0006,
+          "text_extraction_s": 0.0157,
+          "ocr_pages": 0
+        }
+      },
+      {
+        "document": "synthetic_scanned_fixture.pdf",
+        "fixture_type": "synthetic_image_only_pdf",
+        "file_size_bytes": 10563522,
+        "pdf_pages": 1,
+        "extracted_characters": 288,
+        "chunks": 1,
+        "ocr_processed_pages": 1,
+        "text_extraction_s_including_ocr": 0.2416,
+        "extraction_wall_s": 0.24311,
+        "separate_ocr_call_durations_s": [
+          0.225674
+        ],
+        "ocr_time_s": 0.225674,
+        "chunking_s": 3.7e-05,
+        "embedding_generation_s_http": 0.027729,
+        "embedding_throughput_chunks_per_s": 36.063,
+        "database_indexing_s": null,
+        "end_to_end_excluding_database_s": 0.270877,
+        "full_end_to_end_s": null,
+        "worker_chunk_parameters": {
+          "chunk_size_characters": 800,
+          "overlap_characters": 100
+        },
+        "extraction_subtimings": {
+          "pdf_open_s": 0.0011,
+          "text_extraction_s": 0.2416,
+          "ocr_pages": 1
+        }
+      }
+    ],
+    "database_indexing": "blocked: no isolated PostgreSQL/pgvector server; Docker daemon unavailable and no native PostgreSQL tools found",
+    "scanned_document": "synthetic image-only PDF; no scanned existing PDF was found among the seven checked-in sample PDFs",
+    "ocr_language_override": "eng (host Tesseract has eng and osd only; hin traineddata unavailable)",
+    "limitations": [
+      "No database write/indexing stage was run; timings stop after local embedding service responses.",
+      "Existing academic PDFs in test-material were inspected for page text counts; all selected source PDFs were text-based.",
+      "OCR timing is instrumented around the actual worker OCR function during extraction.",
+      "The synthetic scanned PDF is a generated test fixture, not a real scanned academic document."
+    ]
+  },
+  "retrieval_ablation": {
+    "status": "not_run_blocked",
+    "blocker": "No isolated PostgreSQL/pgvector instance was available: Docker daemon could not be reached and no native PostgreSQL executables or listener were present.",
+    "prepared_dataset": "benchmark/datasets/retrieval_eval.json",
+    "prepared_query_count": 24,
+    "prepared_qrel_count": 28,
+    "metrics": null,
+    "configurations_not_measured": [
+      "dense_only",
+      "postgresql_lexical_only",
+      "hybrid_rrf",
+      "hybrid_rrf_cross_encoder_reranked"
+    ]
+  },
+  "academic_scope_isolation": {
+    "status": "not_run_blocked",
+    "blocker": "Scope retrieval requires the unavailable isolated PostgreSQL/pgvector test database.",
+    "authorized_retrievals": null,
+    "unauthorized_retrievals": null,
+    "unexpected_exclusions": null
+  },
+  "citation_generation_smoke": {
+    "status": "not_run",
+    "reason": "No running application/backend test environment or approved safe model credentials were available; no credential was inspected and no external API request was made.",
+    "time_to_first_token_ms": null,
+    "total_response_latency_ms": null
+  }
+}

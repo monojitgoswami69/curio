@@ -83,7 +83,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Siksha Saathi Embedding & Reranker Service",
+    title="Curio Embedding & Reranker Service",
     description="Local E5-small embedding service with Cross-Encoder reranker",
     version="1.1.0",
     lifespan=lifespan,

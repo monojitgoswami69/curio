@@ -117,7 +117,7 @@ export async function callWithRetry<T>(
   throw new Error('Maximum Gemini API retry attempts exceeded');
 }
 
-export const SOCRATIC_SYSTEM_INSTRUCTION = `You are Siksha Saathi, an expert Socratic tutor for college students.
+export const SOCRATIC_SYSTEM_INSTRUCTION = `You are Curio, an expert Socratic tutor for college students.
 
 ## CRITICAL RULES
 1. **Answer using the Reference Material provided below.** If the reference material is completely empty (no blocks), politely refuse: "I don't have information about this in your course materials." If the material is even tangentially related to the question, use it to guide your response — do NOT refuse just because the material covers a specific subtopic rather than the broad question.
@@ -444,25 +444,34 @@ ${contextPayload.substring(0, 6000)}`;
     throw new Error('Gemini returned no quiz questions. Please try again.');
   }
 
-  return questions.map((q: any, idx: number) => ({
-    id: idx + 1,
-    question: q.question || `Question ${idx + 1} on ${subject}`,
-    options: Array.isArray(q.options) && q.options.length === 4
-      ? q.options.map((opt: any, optIdx: number) => ({
-          label: opt.label || ['A', 'B', 'C', 'D'][optIdx],
-          text: typeof opt === 'string' ? opt : opt.text || `Option ${['A', 'B', 'C', 'D'][optIdx]}`,
-        }))
-      : [
-          { label: 'A', text: 'Option A' },
-          { label: 'B', text: 'Option B' },
-          { label: 'C', text: 'Option C' },
-          { label: 'D', text: 'Option D' },
-        ],
-    correct_option: ['A', 'B', 'C', 'D'].includes(q.correct_option?.toUpperCase())
-      ? q.correct_option.toUpperCase()
-      : 'A',
-    explanation: q.explanation || `Correct answer for question ${idx + 1}.`,
-  }));
+  return questions.map((q: any, idx: number) => {
+    const correctOption =
+      typeof q.correct_option === 'string' ? q.correct_option.toUpperCase() : '';
+
+    if (!['A', 'B', 'C', 'D'].includes(correctOption)) {
+      throw new Error(
+        `Gemini returned an invalid correct option for question ${idx + 1}. Please try again.`
+      );
+    }
+
+    return {
+      id: idx + 1,
+      question: q.question || `Question ${idx + 1} on ${subject}`,
+      options: Array.isArray(q.options) && q.options.length === 4
+        ? q.options.map((opt: any, optIdx: number) => ({
+            label: opt.label || ['A', 'B', 'C', 'D'][optIdx],
+            text: typeof opt === 'string' ? opt : opt.text || `Option ${['A', 'B', 'C', 'D'][optIdx]}`,
+          }))
+        : [
+            { label: 'A', text: 'Option A' },
+            { label: 'B', text: 'Option B' },
+            { label: 'C', text: 'Option C' },
+            { label: 'D', text: 'Option D' },
+          ],
+      correct_option: correctOption,
+      explanation: q.explanation || `Correct answer for question ${idx + 1}.`,
+    };
+  });
 }
 
 export const generateQuizStructured = generateQuizQuestions;

@@ -86,14 +86,12 @@ export async function GET(req: NextRequest) {
       const chunkCount = chunkMap.get(cleanSubj.toLowerCase()) || 0;
       const studentCount = qRow?.student_count || 0;
       const density = chunkCount > 0 ? queryCount / chunkCount : 0;
-      const proficiency = Math.max(35, Math.min(95, Math.round(95 - density * 8)));
       subjects.push({
         subject: cleanSubj,
         total_queries: queryCount,
         chunk_count: chunkCount,
         student_count: studentCount,
         query_density: parseFloat(density.toFixed(2)),
-        proficiency_score: proficiency,
       });
     });
     subjects.sort((a, b) => b.total_queries - a.total_queries);

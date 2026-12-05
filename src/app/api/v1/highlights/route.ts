@@ -64,10 +64,25 @@ export async function POST(req: NextRequest) {
 
     const res = await query(
       `INSERT INTO highlights (user_id, document_id, chunk_id, page, text)
-       VALUES ($1, $2, $3, $4, $5)
+       SELECT su.id, d.id, c.id, $4, $5
+       FROM student_users su
+       JOIN documents d ON d.id = $2
+       LEFT JOIN document_chunks c ON c.id = $3 AND c.document_id = d.id
+       WHERE su.id = $1
+         AND (LOWER(d.stream) = LOWER(su.stream) OR d.stream = 'General' OR d.stream IS NULL)
+         AND (d.semester = su.sem OR d.semester = 'General' OR d.semester IS NULL)
+         AND (
+           (su.section IS NOT NULL AND (LOWER(d.section) = LOWER(su.section) OR d.section = 'General' OR d.section IS NULL))
+           OR (su.section IS NULL AND (d.section = 'General' OR d.section IS NULL))
+         )
+         AND ($3::uuid IS NULL OR c.id IS NOT NULL)
        RETURNING id, created_at;`,
       [user.uid, document_id, chunk_id || null, page ? Math.max(1, Math.floor(Number(page))) : null, text.trim()]
     );
+
+    if (res.rowCount === 0) {
+      return NextResponse.json({ detail: 'Document or chunk not found in your scope' }, { status: 404 });
+    }
 
     return NextResponse.json({
       id: res.rows[0].id,

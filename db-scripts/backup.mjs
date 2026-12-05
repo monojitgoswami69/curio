@@ -48,7 +48,7 @@ const retentionDays = parseInt(process.env.BACKUP_RETENTION_DAYS || '14', 10);
 if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-const rawPath = path.join(backupDir, `siksha-${stamp}.sql`);
+const rawPath = path.join(backupDir, `curio-${stamp}.sql`);
 const gzPath = `${rawPath}.gz`;
 
 console.log('🗄️  Backing up database...');
@@ -78,7 +78,7 @@ const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
 const removed = [];
 for (const f of fs.readdirSync(backupDir)) {
   const full = path.join(backupDir, f);
-  if (f.startsWith('siksha-') && f.endsWith('.sql.gz') && fs.statSync(full).mtimeMs < cutoff) {
+  if (/^(?:curio|siksha)-/.test(f) && f.endsWith('.sql.gz') && fs.statSync(full).mtimeMs < cutoff) {
     fs.unlinkSync(full);
     removed.push(f);
   }

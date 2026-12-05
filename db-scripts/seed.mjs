@@ -68,9 +68,10 @@ if (!connectionString) {
 const explicitPassword = process.env.SEED_ADMIN_PASSWORD?.trim() || '';
 const generatedPassword = crypto.randomBytes(12).toString('base64url');
 const adminPassword = explicitPassword || generatedPassword;
-const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@sikshasaathi.in').trim().toLowerCase();
-const adminName = process.env.SEED_ADMIN_NAME || 'Siksha Saathi Administrator';
-const orgName = process.env.SEED_ORG_NAME || 'Siksha Saathi College';
+const configuredAdminEmail = process.env.SEED_ADMIN_EMAIL?.trim();
+let adminEmail = (configuredAdminEmail || 'admin@curio.test').trim().toLowerCase();
+const adminName = process.env.SEED_ADMIN_NAME || 'Curio Administrator';
+const orgName = process.env.SEED_ORG_NAME || 'Curio College';
 
 const isLocal = connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
 const pool = new pg.Pool({
@@ -88,10 +89,25 @@ async function seed() {
 
     // 1. Seed Admin User
     console.log(`👤 Checking admin user [${adminEmail}]...`);
-    const existingAdmin = await client.query(
+    let existingAdmin = await client.query(
       'SELECT id, email, role FROM dashboard_users WHERE email = $1;',
       [adminEmail]
     );
+
+    // Reuse an existing pre-rebrand seed account when no email was explicitly
+    // configured; do not create a duplicate admin on a legacy database.
+    if (existingAdmin.rowCount === 0 && !configuredAdminEmail) {
+      const legacyAdminEmail = 'admin@sikshasaathi.in';
+      const legacyAdmin = await client.query(
+        'SELECT id, email, role FROM dashboard_users WHERE email = $1;',
+        [legacyAdminEmail]
+      );
+      if (legacyAdmin.rowCount > 0) {
+        adminEmail = legacyAdminEmail;
+        existingAdmin = legacyAdmin;
+        console.log('   ℹ️ Reusing the existing legacy seed admin for this database.');
+      }
+    }
 
     if (existingAdmin.rowCount > 0) {
       if (explicitPassword) {

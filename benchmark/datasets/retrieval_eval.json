@@ -1,0 +1,39 @@
+{
+  "dataset_name": "curio-preliminary-os-retrieval-v1",
+  "annotation_status": "internally annotated preliminary relevance labels; not reviewed by faculty or independently validated",
+  "corpus_scope": "two checked-in, non-confidential academic PDF study materials; source file content is not copied into this dataset",
+  "corpus_chunking": {
+    "algorithm": "repository optimized-worker paragraph-aware chunker",
+    "chunk_size_characters": 800,
+    "overlap_characters": 100,
+    "identifier_format": "<source filename>#<zero-based chunk_index>",
+    "content_hash": "SHA-256 of exact chunk raw_content UTF-8 bytes"
+  },
+  "relevance_scale": "binary: 1 means the passage directly contains information needed to answer the question",
+  "queries": [
+    {"id":"p01","query":"In operating-system terms, what is a process?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":0,"relevance":1}]},
+    {"id":"p02","query":"What are the main regions in a process memory layout, and in which directions do the heap and stack grow?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":1,"relevance":1}]},
+    {"id":"p03","query":"What is a Process Control Block used for?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":3,"relevance":1}]},
+    {"id":"p04","query":"Which categories of information are recorded in a PCB?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":3,"relevance":1},{"document":"Chapter3_Processes_Notes.pdf","chunk_index":4,"relevance":1}]},
+    {"id":"p05","query":"During a context switch, what state is saved and restored, and where is it kept?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":5,"relevance":1}]},
+    {"id":"p06","query":"What are the job, ready, and device queues in process scheduling?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":7,"relevance":1}]},
+    {"id":"p07","query":"How do long-term, medium-term, and short-term schedulers differ in their roles or frequency?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":8,"relevance":1}]},
+    {"id":"p08","query":"How does an I/O-bound process differ from a CPU-bound process?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":9,"relevance":1}]},
+    {"id":"p09","query":"In Unix process creation, what are fork(), exec(), and wait() used for?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":10,"relevance":1},{"document":"Chapter3_Processes_Notes.pdf","chunk_index":11,"relevance":1}]},
+    {"id":"p10","query":"How does a process terminate itself, and what happens to its resources?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":12,"relevance":1},{"document":"Chapter3_Processes_Notes.pdf","chunk_index":13,"relevance":1}]},
+    {"id":"p11","query":"What distinguishes an independent process from a cooperating process?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":14,"relevance":1}]},
+    {"id":"p12","query":"How do bounded and unbounded buffers differ in the producer-consumer problem?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":15,"relevance":1}]},
+    {"id":"p13","query":"What is interprocess communication and why is it used?","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":25,"relevance":1}]},
+    {"id":"p14","query":"Compare message passing with shared-memory communication between processes.","relevant_passages":[{"document":"Chapter3_Processes_Notes.pdf","chunk_index":27,"relevance":1},{"document":"Chapter3_Processes_Notes.pdf","chunk_index":28,"relevance":1}]},
+    {"id":"c01","query":"What does the CPU scheduler select, and from which processes?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":1,"relevance":1}]},
+    {"id":"c02","query":"What tasks does the dispatcher perform when handing the CPU to a process?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":2,"relevance":1}]},
+    {"id":"c03","query":"What does response time measure in CPU scheduling?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":3,"relevance":1}]},
+    {"id":"c04","query":"What is the convoy effect in first-come, first-served scheduling?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":4,"relevance":1}]},
+    {"id":"c05","query":"How does shortest-job-first scheduling choose the next process, and what is its waiting-time property?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":6,"relevance":1}]},
+    {"id":"c06","query":"How is the next CPU burst estimated using exponential averaging?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":7,"relevance":1}]},
+    {"id":"c07","query":"In the notes' priority convention, which priority number is highest?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":8,"relevance":1}]},
+    {"id":"c08","query":"In round-robin scheduling, what happens when a process uses up its time quantum?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":9,"relevance":1}]},
+    {"id":"c09","query":"How is a multilevel queue scheduler organized?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":11,"relevance":1}]},
+    {"id":"c10","query":"How does a multilevel feedback queue allow processes to move between queues?","relevant_passages":[{"document":"Chapter5_CPU_Scheduling_Notes.pdf","chunk_index":12,"relevance":1}]}
+  ]
+}

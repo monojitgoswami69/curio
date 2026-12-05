@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-03",
+  "purpose": "Check availability only; no application database URL or credentials were inspected or used.",
+  "postgresql": {
+    "server_listener_localhost_5432": false,
+    "executables": {
+      "postgres": false,
+      "pg_ctl": false,
+      "psql": false
+    },
+    "result": "No native PostgreSQL server/tools available."
+  },
+  "docker": {
+    "cli_available": true,
+    "server_available": false,
+    "client_version": "29.7.2",
+    "result": "docker info could not connect to the Docker daemon at the user's local Docker socket."
+  },
+  "application_services": {
+    "nextjs_localhost_3000": false,
+    "embedding_localhost_8100": false
+  },
+  "decision": "Did not start Docker Desktop or run scripts/run-integration.sh: Docker daemon startup could resume unrelated containers, and the repository integration script binds fixed ports and force-removes its fixed-name container and volumes during cleanup."
+}
