@@ -68,18 +68,18 @@ The Next.js app does **NOT** load the embedding model. It makes an HTTP call to 
 
 ### 2. Embedding Service (`embedding-service/`)
 
-A standalone **FastAPI** (Python) microservice that loads `intfloat/multilingual-e5-small` **once at startup** and serves embeddings over HTTP.
+A standalone **FastAPI** (Python) microservice that loads `intfloat/e5-small-v2` **once at startup** and serves embeddings over HTTP.
 
 **Why a separate process?**
-- Model initialization takes ~6 seconds and consumes ~450MB RAM
-- Loading it once and keeping it alive means zero per-query initialization cost
-- Both Next.js and the ingestion worker share the same model instance via HTTP
-- The LRU cache (2000 entries) makes repeated query embeddings sub-millisecond
+- The model loads once and stays resident instead of loading for each query.
+- Next.js and the ingestion worker call the same embedding API.
+- The LRU cache (64 entries by default) avoids repeated query embedding work.
+- Reranking is disabled: hybrid retrieval selects top results directly from RRF order.
 
 **Lifecycle:**
 ```
 Process starts
-  → Load intfloat/multilingual-e5-small (~6s)
+  → Load intfloat/e5-small-v2 (~6s)
   → Warmup inference
   → /health returns { "status": "ready" }
   → Accept requests on :8100
@@ -89,30 +89,31 @@ Process starts
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/health` | `{ "status": "starting" \| "ready", "model": ..., "reranker_model": ... }` |
-| `POST` | `/embed` | Single text → 384-dim vector (cached for queries) |
-| `POST` | `/embed/batch` | Batch texts → list of vectors (for ingestion) |
-| `POST` | `/rerank` | Query + candidate passages → Cross-Encoder relevance scores & ranking |
+| `GET` | `/health` | `{ "status": "ready", "model": "intfloat/e5-small-v2", "dim": 384, "reranker_ready": false }` |
+| `POST` | `/embed` | Single text → 384-dim vector (cached for queries; API key required when configured) |
+| `POST` | `/embed/batch` | Batch texts → list of vectors (for ingestion; API key required when configured) |
+| `POST` | `/rerank` (unused while disabled) | Query + candidate passages → Optional cross-encoder scoring (disabled in current deployment) |
 | `GET` | `/metrics` | Cache hits/misses/size, uptime |
 
 **Models Hosted in Service:**
-- **Embedding:** `intfloat/multilingual-e5-small` (384-dim, L2-normalized)
+- **Embedding:** `intfloat/e5-small-v2` (384-dim, L2-normalized)
   - Query prefix: `"query: <text>"`
   - Passage prefix: `"passage: <text>"`
-- **Reranker:** `cross-encoder/ms-marco-MiniLM-L-6-v2` (~80MB, joint sequence classification)
-  - Evaluates cross-attention between original query and candidate chunks for precise relevance scoring.
+- **Reranker:** Not loaded; reranking is disabled in the current deployment.
 
-**Measured performance (Apple M5, 16GB):**
+**Current local capped-container check (Apple M5 host, ARM64 Docker, 512 MiB memory limit):**
 
-| Metric | Measured |
-|---|---|
-| Model load (cold) | ~6.2s |
-| Warm query p50 | 6.2ms |
-| Warm query p95 | 10.3ms |
-| Cache hit | 0.76ms |
-| HTTP overhead (localhost) | 0.93ms |
-| Batch throughput (32 texts) | 1,756 texts/sec |
-| Memory (RSS) | ~414MB |
+| Measurement | Observed |
+|---|---:|
+| Model and settings | `e5-small-v2`, batch 4, cache 64, reranker disabled |
+| Memory after startup | 373 MiB |
+| Peak memory during 64-text batch and 100-query sample | 385 MiB |
+| Single embedding | 43 ms |
+| 64-text batch | 461 ms |
+| 100 queries from 16 client workers | 1.42 s total; p95 231 ms |
+| OOM | No |
+
+This is a local ARM container check, not a Render benchmark; deployment memory, CPU speed, model download time, and free-instance cold starts can differ. Re-measure on Render before treating it as a production capacity guarantee.
 
 ---
 
@@ -186,10 +187,8 @@ User Query
    │     • RRF_score = 1/(60 + v_rank) + 1/(60 + t_rank)
    │     • Merges vector + keyword candidates into ~25–35 unique chunks
    │
-   └─► Stage 4: Cross-Encoder Reranker
-         • POST http://127.0.0.1:8100/rerank
-         • Model: cross-encoder/ms-marco-MiniLM-L-6-v2
-         • Joint cross-attention on (query, chunk_text)
+   └─► Stage 4: RRF ranking (reranker disabled)
+         • Select top K by RRF score (no reranker request)
          • Top 10 highest-ranked chunks selected
                │
                ▼
@@ -235,7 +234,7 @@ All retrieval strictly enforces academic scoping filters (stream, semester, sect
 
 ## Local & Cross-Platform Development (Docker Native)
 
-The entire application stack (PostgreSQL with pgvector, FastAPI embedding & reranker microservice, Python ingestion worker, and Next.js web application) runs natively in isolated Docker containers with automated networking, volume persistence, and memory capping.
+The entire application stack (PostgreSQL with pgvector, FastAPI embedding microservice, Python ingestion worker, and Next.js web application) runs natively in isolated Docker containers with automated networking, volume persistence, and memory capping.
 
 ### Start the full stack:
 ```bash
@@ -245,7 +244,7 @@ docker compose up -d
 
 This starts all 4 coordinated services:
 1. **PostgreSQL** on `:5432` with extensions from `db-scripts/init-extensions.sql` and schema managed via Drizzle ORM (`schema.ts`)
-2. **Embedding & Reranker Service** on `:8100` (`multilingual-e5-small` + `ms-marco-MiniLM-L-6-v2`)
+2. **Embedding Service** on `:8100` (`e5-small-v2` (reranker disabled))
 3. **Ingestion Worker** (background document extraction, OCR & indexing)
 4. **Next.js Web UI** on `:3000` with hot-reload support
 

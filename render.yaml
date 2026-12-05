@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: curio-embedding
+    runtime: docker
+    plan: free
+    rootDir: embedding-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: EMBEDDING_MODEL
+        value: intfloat/e5-small-v2
+      - key: EMBEDDING_DIM
+        value: "384"
+      - key: EMBEDDING_BATCH_SIZE
+        value: "4"
+      - key: EMBEDDING_CACHE_MAX_SIZE
+        value: "64"
+      - key: RERANKER_ENABLED
+        value: "false"
+      - key: EMBEDDING_API_KEY
+        generateValue: true

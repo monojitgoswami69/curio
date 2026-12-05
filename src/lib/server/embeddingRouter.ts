@@ -2,7 +2,7 @@
  * Embedding Router — Local embedding service client
  *
  * All embeddings go through the local FastAPI service at localhost:8100.
- * The service loads intfloat/multilingual-e5-small ONCE at startup.
+ * The service loads intfloat/e5-small-v2 ONCE at startup.
  *
  * Query path:
  *   Next.js → POST http://127.0.0.1:8100/embed → 384-dim vector → search `embedding_local` column

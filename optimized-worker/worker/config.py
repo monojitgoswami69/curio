@@ -25,10 +25,10 @@ class Settings(BaseSettings):
 
     # Embedding model
     embedding_model: str = Field(
-        default="intfloat/multilingual-e5-small", alias="LOCAL_EMBEDDING_MODEL"
+        default="intfloat/e5-small-v2", alias="LOCAL_EMBEDDING_MODEL"
     )
     embedding_dim: int = Field(default=384, alias="LOCAL_EMBEDDING_DIM")
-    embedding_batch_size: int = Field(default=32, alias="EMBEDDING_BATCH_SIZE")
+    embedding_batch_size: int = Field(default=4, alias="EMBEDDING_BATCH_SIZE")
 
     # OCR
     tesseract_langs: str = Field(default="eng+hin", alias="TESSERACT_LANGS")

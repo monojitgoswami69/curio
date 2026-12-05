@@ -16,10 +16,11 @@ import logging
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import Settings
+from .auth import require_embedding_api_key
 from .model import load_model, is_ready, get_model_info, encode_single, encode_texts
 from .reranker import load_reranker, is_reranker_ready, get_reranker_info, rerank_documents
 from .cache import EmbeddingCache
@@ -41,6 +42,9 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 logger = logging.getLogger("embedding-service")
+
+def _authorize_embedding_request(x_embedding_api_key: str | None) -> None:
+    require_embedding_api_key(x_embedding_api_key, settings.api_key)
 
 # Suppress noisy libraries
 logging.getLogger("sentence_transformers").setLevel(logging.WARNING)
@@ -67,24 +71,24 @@ async def lifespan(app: FastAPI):
     After models are loaded, /health returns "ready" and the
     server begins accepting /embed and /rerank requests.
     """
-    logger.info("🚀 Starting embedding & reranker service...")
+    logger.info("🚀 Starting Curio embedding service...")
     logger.info("   Model: %s", settings.model_name)
     logger.info("   Dim: %d", settings.model_dim)
-    logger.info("   Reranker Model: %s (enabled=%s)", settings.reranker_model, settings.reranker_enabled)
+    logger.info("   Reranker enabled: %s", settings.reranker_enabled)
     logger.info("   Cache: %d entries max", settings.cache_max_size)
     logger.info("   Batch size: %d", settings.batch_size)
 
     load_model(settings)
     load_reranker(settings)
 
-    logger.info("✅ Embedding & Reranker service READY on http://%s:%d", settings.host, settings.port)
+    logger.info("✅ Curio embedding service READY on http://%s:%d", settings.host, settings.port)
     yield
     logger.info("Shutting down embedding service.")
 
 
 app = FastAPI(
-    title="Curio Embedding & Reranker Service",
-    description="Local E5-small embedding service with Cross-Encoder reranker",
+    title="Curio Embedding Service",
+    description="English E5-small-v2 embedding service for Curio",
     version="1.1.0",
     lifespan=lifespan,
 )
@@ -109,14 +113,17 @@ async def health():
         status="ready",
         model=info["model_name"],
         dim=info["dim"],
-        reranker_model=rerank_info["model_name"],
+        reranker_model=rerank_info["model_name"] if rerank_info["enabled"] else None,
         reranker_ready=rerank_info["ready"],
         uptime_s=info["uptime_s"],
     )
 
 
 @app.post("/embed", response_model=EmbedResponse)
-async def embed(req: EmbedRequest):
+async def embed(
+    req: EmbedRequest,
+    x_embedding_api_key: str | None = Header(default=None, alias="X-Embedding-API-Key"),
+):
     """
     Generate embedding for a single text.
 
@@ -127,6 +134,7 @@ async def embed(req: EmbedRequest):
     - E5 prefix: "query: " for queries, "passage: " for documents
     - L2 normalization
     """
+    _authorize_embedding_request(x_embedding_api_key)
     global _total_requests
     _total_requests += 1
 
@@ -163,17 +171,21 @@ async def embed(req: EmbedRequest):
 
 
 @app.post("/embed/batch", response_model=BatchEmbedResponse)
-async def embed_batch(req: BatchEmbedRequest):
+async def embed_batch(
+    req: BatchEmbedRequest,
+    x_embedding_api_key: str | None = Header(default=None, alias="X-Embedding-API-Key"),
+):
     """
     Generate embeddings for a batch of texts.
 
     Batch embeddings are NOT cached (designed for ingestion).
-    Uses batch_size=32 internally for optimal throughput.
+    Uses the configured low-memory batch size for inference.
 
     Preprocessing applied:
     - E5 prefix: "query: " for queries, "passage: " for documents
     - L2 normalization
     """
+    _authorize_embedding_request(x_embedding_api_key)
     global _total_requests
     _total_requests += 1
 

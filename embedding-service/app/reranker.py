@@ -20,7 +20,7 @@ logger = logging.getLogger("embedding-service.reranker")
 _reranker: CrossEncoder | None = None
 _reranker_model_name: str = ""
 _reranker_load_time: float = 0.0
-_reranker_enabled: bool = True
+_reranker_enabled: bool = False
 
 
 def load_reranker(settings: Settings) -> None:

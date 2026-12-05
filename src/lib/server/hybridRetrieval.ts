@@ -1,15 +1,14 @@
 /**
- * Hybrid RAG Retrieval Engine with Reciprocal Rank Fusion & Cross-Encoder Reranking.
+ * Hybrid RAG Retrieval Engine with Reciprocal Rank Fusion.
  *
  * Pipeline:
  *  1. Vector search (Top 25) via pgvector cosine distance
  *  2. Keyword / BM25 search (Top 15) via PostgreSQL tsvector ts_rank_cd
  *  3. Reciprocal Rank Fusion (RRF) & deduplication (produces ~25-35 candidates)
- *  4. Cross-Encoder reranking via local microservice (cross-encoder/ms-marco-MiniLM-L-6-v2)
+ *  4. Select top K chunks directly from RRF ranking (reranking disabled)
  *  5. Top 10 highest-ranked chunks selected for LLM context
  */
 import { query as dbQuery } from './db';
-import { rerankDocuments } from './rerankerClient';
 
 export interface RetrievalScope {
   stream?: string;
@@ -249,7 +248,7 @@ export function buildScopeClause(scope: RetrievalScope, paramOffset: number = 0)
  *  - Top 25 Vector search
  *  - Top 15 Keyword search
  *  - Deduplicate & RRF fusion
- *  - Cross-Encoder Rerank
+ *  - Top K selection from RRF ranking (reranking disabled)
  *  - Top 10 selection
  */
 export async function executeHybridRetrieval(options: {
@@ -385,45 +384,23 @@ export async function executeHybridRetrieval(options: {
     };
   }
 
-  // 4. Pass fused candidates through Cross-Encoder Reranker
-  const candidatePassages = fusedCandidates.map((c) => c.raw_content || c.text || '');
-  const rerankResponse = await rerankDocuments(cleanQuery, candidatePassages, topK);
-
-  // 5. Select top K chunks based on reranking
-  let finalChunks: RetrievalChunk[] = [];
-
-  if (!rerankResponse.fallback && rerankResponse.results.length > 0) {
-    // Map reranked indices back to fused candidate chunks
-    finalChunks = rerankResponse.results.map((item) => {
-      const chunk = fusedCandidates[item.index];
-      return {
-        ...chunk,
-        rerank_score: item.score,
-      };
-    });
-  } else {
-    // Fallback: take top K directly from RRF ranking
-    finalChunks = fusedCandidates.slice(0, topK);
-  }
-
+  // 4. Reranking is intentionally disabled. Keep the RRF ordering as-is.
+  const finalChunks = fusedCandidates.slice(0, topK);
   const metrics: RetrievalMetrics = {
     vector_candidates_count: vectorCount,
     keyword_candidates_count: keywordCount,
     fused_candidates_count: fusedCandidates.length,
     final_selected_count: finalChunks.length,
-    rerank_duration_ms: rerankResponse.time_ms,
-    reranker_model: rerankResponse.model,
-    reranker_fallback: !!rerankResponse.fallback,
-    top_rerank_score: finalChunks[0]?.rerank_score,
+    rerank_duration_ms: 0,
+    reranker_model: 'disabled',
+    reranker_fallback: false,
   };
 
   // 6. Structured logging
   console.log(
     `[HybridRetrieval] Query: "${cleanQuery.slice(0, 40)}${cleanQuery.length > 40 ? '...' : ''}" | ` +
     `Vector: ${vectorCount}/${vectorLimit} | Keyword: ${keywordCount}/${keywordLimit} | ` +
-    `Fused: ${fusedCandidates.length} | Selected: ${finalChunks.length}/${topK} | ` +
-    `Reranker: ${rerankResponse.model} (${rerankResponse.time_ms}ms, fallback=${metrics.reranker_fallback}) | ` +
-    `Top Score: ${finalChunks[0]?.rerank_score?.toFixed(4) ?? 'N/A'}`
+    `Fused: ${fusedCandidates.length} | Selected by RRF: ${finalChunks.length}/${topK}`
   );
 
   return {
