@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ detail: 'Unauthorized' }, { status: 401 });
     }
 
-    // Cost guard: each chat turn spends an embedding + rerank + Gemini call.
+    // Cost guard: each chat turn spends an embedding + Gemini call (reranking is disabled).
     if (!checkRateLimit(`chat-daily:${user.uid}`, 300, 24 * 60 * 60 * 1000).allowed) {
       return NextResponse.json(
         { detail: 'Daily question budget reached. Please come back tomorrow.' },
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     // Clamp client-supplied top_k — it drives LLM context size (token cost).
     const safeTopK = Math.min(Math.max(Number(top_k) || 10, 1), 20);
 
-    // Execute full Hybrid RAG Retrieval Pipeline (Top 25 Vector + Top 15 Keyword -> RRF -> Rerank -> Top 10)
+    // Execute hybrid retrieval (Top 25 vector + Top 15 keyword -> RRF -> Top K); reranking is disabled.
     const retrievalResult = await executeHybridRetrieval({
       queryText: message,
       queryVector: queryEmbedding,
@@ -182,15 +182,10 @@ export async function POST(req: NextRequest) {
 
     const topChunk = searchResults[0];
 
-    // Optimization 3: Reranker score gating to prevent hallucinations on out-of-scope questions
-    const isOutOfScope = topChunk?.rerank_score != null && topChunk.rerank_score < -3.0;
-    // Content Gap Radar: record WHY the tutor had no grounded answer so
-    // faculty can see exactly what material is missing.
-    const gapReason =
-      searchResults.length === 0 ? 'no_results' : isOutOfScope ? 'low_rerank' : null;
-    const finalContextBlock = isOutOfScope
-      ? `[NOTICE TO ASSISTANT: The student's question appears outside the course curriculum. The top retrieved chunk had a very low relevance score (${topChunk.rerank_score}). Politely inform the student that this topic is not covered in their syllabus or enrolled course materials, and guide them back to their subjects, rather than guessing or fabricating an answer.]\n\n${contextBlock}`
-      : contextBlock;
+    // RRF scores are not calibrated relevance probabilities. With reranking
+    // disabled, only an empty retrieval is recorded as a content gap.
+    const gapReason = searchResults.length === 0 ? 'no_results' : null;
+    const finalContextBlock = contextBlock;
 
     // Log the query (one row) and capture its id so we can link every cited chunk below.
     // Missing scope dimensions are stored as NULL (not 'General') so failed

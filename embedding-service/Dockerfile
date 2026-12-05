@@ -4,6 +4,9 @@ WORKDIR /app
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    TOKENIZERS_PARALLELISM=false \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
     TRANSFORMERS_CACHE=/root/.cache/huggingface \
     HF_HOME=/root/.cache/huggingface
 
@@ -25,6 +28,6 @@ COPY app/ ./app/
 EXPOSE 8100
 
 HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=10s \
-  CMD curl -f http://localhost:8100/health || exit 1
+  CMD curl -f "http://localhost:${PORT:-8100}/health" || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8100"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8100}"]

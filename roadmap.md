@@ -58,7 +58,7 @@ graph TD
 As of version 2.0, Curio provides:
 1. **Three-Process Microservice Topology**:
    - **Next.js 16 Web Core** (App Router, Server Actions, Server-Sent Events streaming, Drizzle ORM).
-   - **FastAPI Embedding Service** (`intfloat/multilingual-e5-small` 384-dim dense vectors with LRU vector caching + `cross-encoder/ms-marco-MiniLM-L-6-v2` reranker).
+   - **FastAPI Embedding Service** (`intfloat/e5-small-v2` 384-dim English dense vectors with LRU caching; reranking disabled to fit low-memory deployment).
    - **Optimized Python Ingestion Worker** (PyMuPDF C-bindings, Tesseract OCR for dual English/Hindi, sliding-window chunking).
 2. **Deterministic Role & Academic Scoping**:
    - Quad-dimensional isolation: `Stream` × `Semester` × `Section` × `Subject` with hierarchical wildcards (`General`).
@@ -459,7 +459,7 @@ To ensure systematic validation at every milestone, the engineering roadmap will
 
 | Metric Category | Key Performance Indicator (KPI) | Target Benchmark |
 | :--- | :--- | :--- |
-| **Retrieval Fidelity** | Precision@5 of Hybrid RAG + Cross-Encoder Reranker | $\ge 94\%$ relevant course chunks |
+| **Retrieval Fidelity** | Precision@5 of Hybrid RAG with RRF ranking | $\ge 94\%$ relevant course chunks |
 | **Pedagogical Quality** | Socratic Dialogue Adherence (Non-direct solution dumping) | $\ge 96\%$ compliance on test prompts |
 | **Quiz Effectiveness** | Student score improvement after reviewing Socratic hints | $\ge 28\%$ average score increase |
 | **Inference Latency** | Time-to-First-Token (TTFT) on local self-hosted SLM | $\le 450\text{ ms}$ on single RTX 4090 |

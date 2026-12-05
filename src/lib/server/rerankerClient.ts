@@ -1,8 +1,8 @@
 /**
- * Cross-Encoder Reranker Client.
+ * Optional legacy Cross-Encoder client.
  *
- * Sends candidate passages and query to the local embedding/reranker
- * service (FastAPI on port 8100) running cross-encoder/ms-marco-MiniLM-L-6-v2.
+ * Curio's current retrieval path does not call this client. Reranking is
+ * opt-in only and remains disabled in the standard configuration.
  */
 
 export interface RerankResultItem {
@@ -26,7 +26,7 @@ export function getRerankerUrl(): string {
 }
 
 export function isRerankerEnabled(): boolean {
-  return process.env.RERANKER_ENABLED !== 'false';
+  return process.env.RERANKER_ENABLED === 'true';
 }
 
 /**
@@ -51,10 +51,12 @@ export async function rerankDocuments(
 
   if (!isRerankerEnabled()) {
     return {
-      results: documents.map((_, idx) => ({ index: idx, score: 0 })),
+      results: documents
+        .map((_, idx) => ({ index: idx, score: 0 }))
+        .slice(0, topK || documents.length),
       model: 'disabled',
       time_ms: 0,
-      count: documents.length,
+      count: Math.min(topK || documents.length, documents.length),
       fallback: true,
     };
   }

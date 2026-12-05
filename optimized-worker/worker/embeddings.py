@@ -17,7 +17,8 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 EMBEDDING_SERVICE_URL = os.environ.get("LOCAL_EMBEDDING_URL") or os.environ.get("EMBEDDING_SERVICE_URL") or "http://127.0.0.1:8100"
-TIMEOUT_S = 30.0
+TIMEOUT_S = 120.0
+EMBEDDING_API_KEY = os.environ.get("EMBEDDING_API_KEY", "")
 
 
 def get_service_url() -> str:
@@ -85,12 +86,13 @@ async def embed_texts_via_service(
     url = get_service_url()
     t0 = time.perf_counter()
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
+    async with httpx.AsyncClient(timeout=180.0) as client:
         for i in range(0, len(texts), BATCH_CHUNK):
             batch = texts[i : i + BATCH_CHUNK]
             resp = await client.post(
                 f"{url}/embed/batch",
                 json={"texts": batch, "is_query": is_query},
+                headers={"X-Embedding-API-Key": EMBEDDING_API_KEY} if EMBEDDING_API_KEY else None,
             )
 
             if resp.status_code != 200:
@@ -118,6 +120,7 @@ async def embed_single_via_service(text: str, is_query: bool = True) -> list[flo
         resp = await client.post(
             f"{url}/embed",
             json={"text": text, "is_query": is_query},
+            headers={"X-Embedding-API-Key": EMBEDDING_API_KEY} if EMBEDDING_API_KEY else None,
             timeout=TIMEOUT_S,
         )
 

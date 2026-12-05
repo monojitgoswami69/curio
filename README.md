@@ -37,7 +37,7 @@ Curio runs as a **three-process local stack**:
 | Process | Technology | Port | Role |
 |---|---|---|---|
 | **Web app** | Next.js 16 (App Router, Turbopack) | `:3000` | UI, API routes, query pipeline, Gemini streaming |
-| **Embedding service** | FastAPI + `intfloat/multilingual-e5-small` | `:8100` | Loads model ONCE, serves `/embed` and `/embed/batch` |
+| **Embedding service** | FastAPI + `intfloat/e5-small-v2` | `:8100` | Loads model once; reranker disabled; key-protected embedding endpoints when exposed publicly |
 | **Ingestion worker** | Python (PyMuPDF, pytesseract, httpx) | background | Job polling, extraction, OCR, chunking, embedding via service |
 
 | Layer | Technology |
@@ -45,7 +45,7 @@ Curio runs as a **three-process local stack**:
 | **Database** | PostgreSQL (NeonDB) + `pgvector` (HNSW) + Drizzle ORM |
 | **Search** | Hybrid: pgvector cosine + `tsvector` (`simple`/multilingual) via RRF |
 | **LLM** | Google Gemini (streaming Socratic chat, quiz generation) |
-| **Embeddings** | `intfloat/multilingual-e5-small` (384-dim, local, ~6ms warm query) |
+| **Embeddings** | `intfloat/e5-small-v2` (English, 384-dim; vectors must be regenerated when changing embedding models) |
 | **PDF** | PyMuPDF (C library, ~10ms for 5MB PDF) |
 | **OCR** | pytesseract (eng+hin) |
 | **Storage** | Cloudflare R2 (S3-compatible, zero-cost egress) |
@@ -157,7 +157,7 @@ npm run docker:down
 ```
 
 - **Next.js Web UI**: [http://localhost:3000](http://localhost:3000)
-- **Embedding & Reranker Service**: [http://localhost:8100/health](http://localhost:8100/health)
+- **Embedding Service**: [http://localhost:8100/health](http://localhost:8100/health)
 - **PostgreSQL Database**: `localhost:5432` (`siksha_saathi`, a legacy database identifier retained for existing data; bound to localhost only)
 
 **Admin account:** the `db-init` container migrates + seeds the database on startup
@@ -227,10 +227,12 @@ SEED_ADMIN_EMAIL=admin@curio.test
 
 Embedding service (in `embedding-service/.env`):
 ```env
-EMBEDDING_MODEL=intfloat/multilingual-e5-small
+EMBEDDING_MODEL=intfloat/e5-small-v2
 EMBEDDING_DIM=384
 EMBEDDING_PORT=8100
-EMBEDDING_CACHE_MAX_SIZE=2000
+EMBEDDING_BATCH_SIZE=4
+EMBEDDING_CACHE_MAX_SIZE=64
+RERANKER_ENABLED=false
 ```
 
 ---
@@ -259,6 +261,11 @@ EMBEDDING_CACHE_MAX_SIZE=2000
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `localhost:8100/health` | Service readiness (`starting` / `ready`) |
-| `POST` | `localhost:8100/embed` | Single text → 384-dim vector (LRU cached) |
-| `POST` | `localhost:8100/embed/batch` | Batch texts → list of vectors |
+| `POST` | `localhost:8100/embed` | Single text → 384-dim vector (LRU cached; API-key protected when configured) |
+| `POST` | `localhost:8100/embed/batch` | Batch texts → list of vectors (API-key protected when configured) |
 | `GET` | `localhost:8100/metrics` | Cache hits/misses/size, uptime |
+
+
+## Render embedding service
+
+See [embedding-service/RENDER_DEPLOY.md](embedding-service/RENDER_DEPLOY.md) for the single-service Render deployment steps. The service uses English `intfloat/e5-small-v2`, leaves reranking disabled, and requires a shared API key when public. Existing chunks must be re-embedded before retrieval after this model switch.

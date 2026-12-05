@@ -12,7 +12,8 @@
 
 const EMBEDDING_SERVICE_URL =
   process.env.LOCAL_EMBEDDING_URL || 'http://127.0.0.1:8100';
-const TIMEOUT_MS = parseInt(process.env.LOCAL_EMBEDDING_TIMEOUT_MS || '5000', 10);
+const TIMEOUT_MS = parseInt(process.env.LOCAL_EMBEDDING_TIMEOUT_MS || '120000', 10);
+const EMBEDDING_API_KEY = process.env.EMBEDDING_API_KEY;
 
 /**
  * Get a single query embedding from the local embedding service.
@@ -28,7 +29,10 @@ export async function getLocalEmbedding(text: string): Promise<number[]> {
   try {
     const res = await fetch(`${EMBEDDING_SERVICE_URL}/embed`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(EMBEDDING_API_KEY ? { 'X-Embedding-API-Key': EMBEDDING_API_KEY } : {}),
+      },
       body: JSON.stringify({ text, is_query: true }),
       signal: controller.signal,
     });
@@ -79,7 +83,10 @@ export async function getLocalBatchEmbeddings(
   try {
     const res = await fetch(`${EMBEDDING_SERVICE_URL}/embed/batch`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(EMBEDDING_API_KEY ? { 'X-Embedding-API-Key': EMBEDDING_API_KEY } : {}),
+      },
       body: JSON.stringify({ texts, is_query: isQuery }),
       signal: controller.signal,
     });

@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
       results: searchResults,
       query: queryText,
       total_found: searchResults.length,
-      retrieval_mode: 'hybrid_rrf_reranked',
+      retrieval_mode: 'hybrid_rrf',
       metrics: retrievalResult.metrics,
     });
   } catch (err: any) {
