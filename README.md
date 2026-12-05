@@ -262,7 +262,7 @@ RERANKER_ENABLED=false
 |---|---|---|
 | `GET` | `localhost:8100/health` | Service readiness (`starting` / `ready`) |
 | `POST` | `localhost:8100/embed` | Single text → 384-dim vector (LRU cached; API-key protected when configured) |
-| `POST` | `localhost:8100/embed/batch` | Batch texts → list of vectors (API-key protected when configured) |
+| `POST` | `localhost:8100/embed/batch` | Up to 32 texts → list of vectors (API-key protected when configured; overloaded inference returns retryable `503`) |
 | `GET` | `localhost:8100/metrics` | Cache hits/misses/size, uptime |
 
 

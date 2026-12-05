@@ -81,7 +81,7 @@ async def embed_texts_via_service(
     This does NOT load SentenceTransformer locally.
     The embedding service handles model loading, E5 prefixes, and normalization.
     """
-    BATCH_CHUNK = 64
+    BATCH_CHUNK = 32
     all_embeddings: list[list[float]] = []
     url = get_service_url()
     t0 = time.perf_counter()
