@@ -7,8 +7,8 @@ ENV PYTHONUNBUFFERED=1 \
     TOKENIZERS_PARALLELISM=false \
     OMP_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
-    TRANSFORMERS_CACHE=/root/.cache/huggingface \
-    HF_HOME=/root/.cache/huggingface
+    TRANSFORMERS_CACHE=/tmp/huggingface \
+    HF_HOME=/tmp/huggingface
 
 # Install curl for healthcheck
 RUN apt-get update && apt-get install -y --no-install-recommends \

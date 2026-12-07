@@ -1,0 +1,3 @@
+# Windows native entry point uses the existing PyTorch/SentenceTransformers stack.
+# Keep requirements.txt standalone for the Linux Docker build.
+-r requirements.txt
