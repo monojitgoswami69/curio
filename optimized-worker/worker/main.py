@@ -225,6 +225,7 @@ async def process_job(job: dict) -> dict:
             module=doc.get("module", "General"),
             chunk_size=settings.chunk_size,
             chunk_overlap=settings.chunk_overlap,
+            tokenizer_name=settings.chunk_tokenizer,
         )
         timings["chunking_s"] = round(time.perf_counter() - t_chunk, 4)
         timings["chunk_count"] = len(chunks)

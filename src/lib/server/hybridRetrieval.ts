@@ -6,7 +6,7 @@
  *  2. Keyword / BM25 search (Top 15) via PostgreSQL tsvector ts_rank_cd
  *  3. Reciprocal Rank Fusion (RRF) & deduplication (produces ~25-35 candidates)
  *  4. Select top K chunks directly from RRF ranking (reranking disabled)
- *  5. Top 10 highest-ranked chunks selected for LLM context
+ *  5. Top K highest-ranked chunks selected for LLM context (chat default: 12)
  */
 import { query as dbQuery } from './db';
 
@@ -78,7 +78,7 @@ export interface HybridRetrievalResult {
 const VECTOR_LIMIT = parseInt(process.env.HYBRID_VECTOR_LIMIT || '25', 10);
 const KEYWORD_LIMIT = parseInt(process.env.HYBRID_KEYWORD_LIMIT || '15', 10);
 const RRF_K = parseFloat(process.env.RRF_K || '60');
-const TOP_K = parseInt(process.env.RETRIEVAL_TOP_K || '10', 10);
+const TOP_K = parseInt(process.env.RETRIEVAL_TOP_K || '12', 10);
 
 /**
  * Computes Reciprocal Rank Fusion score for a candidate.
@@ -249,7 +249,7 @@ export function buildScopeClause(scope: RetrievalScope, paramOffset: number = 0)
  *  - Top 15 Keyword search
  *  - Deduplicate & RRF fusion
  *  - Top K selection from RRF ranking (reranking disabled)
- *  - Top 10 selection
+ *  - Top K selection
  */
 export async function executeHybridRetrieval(options: {
   queryText: string;

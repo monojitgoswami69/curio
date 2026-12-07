@@ -191,10 +191,10 @@ User Query
    │
    └─► Stage 4: RRF ranking (reranker disabled)
          • Select top K by RRF score (no reranker request)
-         • Top 10 highest-ranked chunks selected
+         • Top 12 highest-ranked chunks selected by default
                │
                ▼
-       Context to Gemini LLM (with [[#1]]..[[#10]] citation tracking)
+       Context to Gemini LLM (with numbered citation tracking)
 ```
 
 All retrieval strictly enforces academic scoping filters (stream, semester, section, subject) so students never leak or access unauthorized materials.

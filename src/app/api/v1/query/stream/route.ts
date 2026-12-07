@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       subject: reqSubject,
       module: reqModule,
       history = [],
-      top_k = 10,
+      top_k = 12,
     } = body;
 
     if (!message || typeof message !== 'string') {
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
     const queryEmbedding = await getQueryEmbedding(message);
     const embCol = getEmbeddingColumn();
     // Clamp client-supplied top_k — it drives LLM context size (token cost).
-    const safeTopK = Math.min(Math.max(Number(top_k) || 10, 1), 20);
+    const safeTopK = Math.min(Math.max(Number(top_k) || 12, 1), 20);
 
     // Execute hybrid retrieval (Top 25 vector + Top 15 keyword -> RRF -> Top K); reranking is disabled.
     const retrievalResult = await executeHybridRetrieval({
