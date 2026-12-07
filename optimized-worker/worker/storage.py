@@ -11,6 +11,15 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 
+def local_storage_dir() -> Path:
+    """Resolve local storage consistently from the repo root or container root."""
+    backend_dir = Path(__file__).resolve().parents[1]
+    project_root = backend_dir.parent if (backend_dir.parent / "package.json").is_file() else backend_dir
+    configured = os.environ.get("LOCAL_STORAGE_PATH")
+    storage_path = Path(configured) if configured else Path(".storage")
+    return (storage_path if storage_path.is_absolute() else project_root / storage_path).resolve()
+
+
 async def download_file(file_key: str, provider: str = "r2") -> Optional[bytes]:
     """Download a file from Cloudflare R2 or local storage."""
     from .config import get_settings
@@ -35,11 +44,11 @@ async def download_file(file_key: str, provider: str = "r2") -> Optional[bytes]:
             logger.warning("R2 download error for %s: %s (checking local storage fallback)", clean_key, e)
 
     # 2. Local filesystem storage (.storage/ or LOCAL_STORAGE_PATH)
+    storage_dir = local_storage_dir()
+    candidates = [storage_dir / clean_key, storage_dir / Path(clean_key).name]
     local_dir = os.environ.get("LOCAL_STORAGE_PATH", "")
-    candidates = []
     if local_dir:
-        candidates.append(Path(local_dir) / clean_key)
-        candidates.append(Path(local_dir) / Path(clean_key).name)
+        candidates.extend([Path(local_dir) / clean_key, Path(local_dir) / Path(clean_key).name])
     for base in [Path.cwd(), Path.cwd().parent, Path(__file__).parent.parent.parent]:
         candidates.append(base / ".storage" / clean_key)
         candidates.append(base / ".storage" / Path(clean_key).name)

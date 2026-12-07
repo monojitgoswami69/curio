@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
-import { generateFlashcardFromSelection } from '@/lib/server/llm';
+import { generateFlashcardFromSelection, ProviderEgressDisabledError } from '@/lib/server/llm';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 
 /**
@@ -59,6 +59,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ card: ins.rows[0], message: 'Flashcard created — it is due now' });
   } catch (err: any) {
-    return NextResponse.json({ detail: err.message || 'Failed to create flashcard' }, { status: 500 });
+    return NextResponse.json({ detail: err.message || 'Failed to create flashcard' }, { status: err instanceof ProviderEgressDisabledError ? err.statusCode : 500 });
   }
 }

@@ -1,14 +1,38 @@
 services:
   - type: web
-    name: curio-embedding
+    name: curio-ai
     runtime: docker
     plan: free
-    rootDir: embedding-service
+    rootDir: optimized-worker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     autoDeploy: true
     envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_PUBLIC_DOMAIN
+        sync: false
+      - key: R2_BUCKET_NAME
+        value: siksha-saathi
+      - key: STORAGE_PROVIDER
+        value: r2
+      - key: EMBEDDING_API_KEY
+        generateValue: true
+      - key: AI_PROVIDER_EGRESS_ENABLED
+        value: "true"
       - key: EMBEDDING_MODEL
+        value: intfloat/e5-small-v2
+      - key: LOCAL_EMBEDDING_MODEL
         value: intfloat/e5-small-v2
       - key: EMBEDDING_DIM
         value: "384"
@@ -16,7 +40,13 @@ services:
         value: "4"
       - key: EMBEDDING_CACHE_MAX_SIZE
         value: "64"
-      - key: RERANKER_ENABLED
-        value: "false"
-      - key: EMBEDDING_API_KEY
-        generateValue: true
+      - key: EMBEDDING_BACKEND
+        value: pytorch
+      - key: CHUNK_SIZE
+        value: "320"
+      - key: CHUNK_OVERLAP
+        value: "48"
+      - key: CHUNK_TOKENIZER
+        value: intfloat/e5-small-v2
+      - key: TESSERACT_LANGS
+        value: eng+hin

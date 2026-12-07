@@ -1,8 +1,7 @@
-"""
-Embedding client — HTTP calls to the local embedding service.
+"""Loopback client for the embedding API in the same unified backend deploy.
 
-The worker does NOT load SentenceTransformer.
-All embedding requests go through the embedding service at http://127.0.0.1:8100.
+The ingestion consumer does not load a second model; it requests bounded batches
+from the sibling FastAPI process, which owns the sole model instance.
 """
 from __future__ import annotations
 
@@ -22,12 +21,12 @@ EMBEDDING_API_KEY = os.environ.get("EMBEDDING_API_KEY", "")
 
 
 def get_service_url() -> str:
-    """Return the current embedding service URL."""
+    """Return the sibling API's local embedding URL."""
     return os.environ.get("LOCAL_EMBEDDING_URL", EMBEDDING_SERVICE_URL)
 
 
 def set_service_url(url: str) -> None:
-    """Override the embedding service URL."""
+    """Override the sibling API URL for tests and local development."""
     global EMBEDDING_SERVICE_URL
     EMBEDDING_SERVICE_URL = url
 
@@ -42,7 +41,7 @@ def format_vector(values) -> str:
 
 
 async def check_service_ready() -> bool:
-    """Check if the embedding service is ready."""
+    """Check if the sibling API has loaded its embedding model."""
     url = get_service_url()
     try:
         async with httpx.AsyncClient() as client:
@@ -55,19 +54,19 @@ async def check_service_ready() -> bool:
     return False
 
 
-async def wait_for_service(max_wait_s: float = 120, poll_interval_s: float = 2.0) -> bool:
-    """Wait for the embedding service to be ready."""
+async def wait_for_service(max_wait_s: Optional[float] = None, poll_interval_s: float = 2.0) -> bool:
+    """Wait for the sibling API to finish loading its embedding model."""
     import asyncio
     url = get_service_url()
     elapsed = 0.0
-    while elapsed < max_wait_s:
+    while max_wait_s is None or elapsed < max_wait_s:
         if await check_service_ready():
-            logger.info("✅ Embedding service is ready at %s", url)
+            logger.info("✅ Unified API embedding endpoint is ready at %s", url)
             return True
-        logger.info("⏳ Waiting for embedding service at %s... (%.0fs)", url, elapsed)
+        logger.info("⏳ Waiting for unified API at %s... (%.0fs)", url, elapsed)
         await asyncio.sleep(poll_interval_s)
         elapsed += poll_interval_s
-    logger.error("❌ Embedding service not ready after %.0fs at %s", max_wait_s, url)
+    logger.error("❌ Unified API not ready after %.0fs at %s", max_wait_s or 0, url)
     return False
 
 
@@ -76,10 +75,10 @@ async def embed_texts_via_service(
     is_query: bool = False,
 ) -> list[list[float]]:
     """
-    Get batch embeddings from the embedding service via HTTP.
+    Get batch embeddings from the sibling API via loopback HTTP.
 
     This does NOT load SentenceTransformer locally.
-    The embedding service handles model loading, E5 prefixes, and normalization.
+    The API process handles model loading, E5 prefixes, and normalization.
     """
     BATCH_CHUNK = 32
     all_embeddings: list[list[float]] = []
@@ -98,7 +97,7 @@ async def embed_texts_via_service(
             if resp.status_code != 200:
                 raise RuntimeError(
                     f"Embedding service returned {resp.status_code}: {resp.text}. "
-                    f"Is the service running at {url}?"
+                    f"Is the unified API running at {url}?"
                 )
 
             data = resp.json()
@@ -114,7 +113,7 @@ async def embed_texts_via_service(
 
 
 async def embed_single_via_service(text: str, is_query: bool = True) -> list[float]:
-    """Get a single embedding from the embedding service."""
+    """Get a single embedding from the sibling unified API process."""
     url = get_service_url()
     async with httpx.AsyncClient() as client:
         resp = await client.post(

@@ -23,6 +23,20 @@ const FALLBACK_BASE = (process.env.LLM_FALLBACK_URL || '').replace(/\/$/, '');
 const FALLBACK_MODEL = process.env.LLM_FALLBACK_MODEL || 'local-model';
 const FALLBACK_TIMEOUT_MS = parseInt(process.env.LLM_FALLBACK_TIMEOUT_MS || '60000', 10);
 
+export class ProviderEgressDisabledError extends Error {
+  readonly statusCode = 503;
+
+  constructor() {
+    super('AI provider calls are disabled. Set AI_PROVIDER_EGRESS_ENABLED=true to enable them.');
+    this.name = 'ProviderEgressDisabledError';
+  }
+}
+
+function requireProviderEgress(): void {
+  const enabled = /^(1|true|yes|on)$/i.test(process.env.AI_PROVIDER_EGRESS_ENABLED || '');
+  if (!enabled) throw new ProviderEgressDisabledError();
+}
+
 const usingFallback = () => Boolean(FALLBACK_BASE);
 
 /** Call an OpenAI-compatible /chat/completions endpoint. */
@@ -69,6 +83,7 @@ async function generateContentResilient(
   prompt: string,
   opts: { json?: boolean; timeoutMs?: number; system?: string } = {}
 ): Promise<any> {
+  requireProviderEgress();
   try {
     return await runGemini();
   } catch (geminiErr: any) {
@@ -181,6 +196,7 @@ export async function streamSocraticChat({
   conversationHistory?: Array<{ role: 'user' | 'model' | 'assistant'; content: string }>;
   isFirstMessage?: boolean;
 }): Promise<ReadableStream<Uint8Array>> {
+  requireProviderEgress();
   let sessionNamingPrompt = '';
   if (isFirstMessage) {
     sessionNamingPrompt = `
@@ -398,6 +414,7 @@ export async function generateQuizQuestions({
   contextChunks?: string[];
   contextText?: string;
 }): Promise<QuizQuestionOutput[]> {
+  requireProviderEgress();
   const modelName = MODEL_FLASH;
 
   if (!apiKey || apiKey.startsWith('dummy')) {
@@ -524,6 +541,7 @@ export async function generateFlashcardFromSelection(
   chunkContext: string,
   subject: string
 ): Promise<FlashcardOutput> {
+  requireProviderEgress();
   if (!apiKey || apiKey.startsWith('dummy')) {
     throw new Error('GEMINI_API_KEY is not configured.');
   }
@@ -568,6 +586,7 @@ export async function generateFlashcards({
   contextText: string;
   numCards?: number;
 }): Promise<FlashcardOutput[]> {
+  requireProviderEgress();
   const modelName = MODEL_FLASH;
 
   if (!apiKey || apiKey.startsWith('dummy')) {

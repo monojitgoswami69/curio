@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { getQueryEmbedding, getEmbeddingColumn } from '@/lib/server/embeddingRouter';
-import { streamSocraticChat } from '@/lib/server/llm';
+import { ProviderEgressDisabledError, streamSocraticChat } from '@/lib/server/llm';
 import { logStudentQuery } from '@/lib/server/audit';
 import { executeHybridRetrieval, ExtraScopeBuilder } from '@/lib/server/hybridRetrieval';
 import { resolveScope, dashboardScopeClause } from '@/lib/server/analyticsScope';
@@ -442,7 +442,7 @@ export async function POST(req: NextRequest) {
     console.error('Query Stream Endpoint Error:', err);
     return NextResponse.json(
       { detail: err.message || 'Stream initialization error' },
-      { status: 500 }
+      { status: err instanceof ProviderEgressDisabledError ? err.statusCode : 500 }
     );
   }
 }

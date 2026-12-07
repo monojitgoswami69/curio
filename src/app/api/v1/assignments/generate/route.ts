@@ -3,7 +3,7 @@ import { getAuthUser, requireRole } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { validateUploadTarget } from '@/lib/server/analyticsScope';
 import { executeHybridRetrieval } from '@/lib/server/hybridRetrieval';
-import { generateQuizStructured } from '@/lib/server/llm';
+import { generateQuizStructured, ProviderEgressDisabledError } from '@/lib/server/llm';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 
 /**
@@ -86,6 +86,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ questions, num_questions: questions.length });
   } catch (err: any) {
     console.error('Assignment generate error:', err);
-    return NextResponse.json({ detail: err.message || 'Failed to generate questions' }, { status: 500 });
+    return NextResponse.json({ detail: err.message || 'Failed to generate questions' }, { status: err instanceof ProviderEgressDisabledError ? err.statusCode : 500 });
   }
 }
