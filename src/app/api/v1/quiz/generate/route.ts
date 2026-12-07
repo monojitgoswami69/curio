@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
-import { generateQuizStructured } from '@/lib/server/llm';
+import { generateQuizStructured, ProviderEgressDisabledError } from '@/lib/server/llm';
 import { resolveScope, dashboardScopeClause } from '@/lib/server/analyticsScope';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 
@@ -205,6 +205,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(quizResponse);
   } catch (err: any) {
     console.error('Quiz generation error:', err);
-    return NextResponse.json({ detail: err.message || 'Failed to generate quiz' }, { status: 500 });
+    return NextResponse.json({ detail: err.message || 'Failed to generate quiz' }, { status: err instanceof ProviderEgressDisabledError ? err.statusCode : 500 });
   }
 }

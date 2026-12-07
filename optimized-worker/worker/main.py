@@ -1,11 +1,8 @@
-"""
-Curio — Optimized Python Ingestion Worker (long-running).
+"""Curio ingestion queue consumer supervised by the unified Python API.
 
-Polls `ingestion_jobs` queue (FOR UPDATE SKIP LOCKED), downloads the
-uploaded file, runs extraction → chunking → batch local embeddings →
-chunk insert, and marks the job + document done.
-
-Run alongside the existing Node worker — NOT a replacement.
+Polls ``ingestion_jobs`` with ``FOR UPDATE SKIP LOCKED``, downloads the source,
+extracts and chunks content, requests batched embeddings from the sibling API
+process over loopback, writes chunks, and updates job/document state.
 """
 from __future__ import annotations
 
@@ -22,7 +19,7 @@ from typing import Optional
 # Load .env from worker folder or parent
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).parent.parent.parent / ".env.local", override=True)
+load_dotenv(Path(__file__).parent.parent.parent / ".env.local")
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 from .config import get_settings
@@ -239,7 +236,7 @@ async def process_job(job: dict) -> dict:
             raise RuntimeError("Failed to generate chunks.")
 
         # 3b. Key-concept glossary (best-effort enhancement — never blocks
-        # ingestion; requires GEMINI_API_KEY in the worker environment)
+        # ingestion; requires AI_PROVIDER_EGRESS_ENABLED and GEMINI_API_KEY)
         try:
             concepts = await extract_concepts(extraction.full_text, doc["file_name"])
             if concepts:
@@ -254,7 +251,7 @@ async def process_job(job: dict) -> dict:
 
         await set_doc_progress(doc_id, 80)
 
-        # 4. Batch embeddings via embedding service (HTTP)
+        # 4. Batch embeddings via the sibling unified API process (loopback HTTP)
         t_emb = time.perf_counter()
         texts = [c.raw_content for c in chunks]
         embeddings = await embed_texts_via_service(texts, is_query=False)
@@ -367,10 +364,10 @@ async def main_loop() -> None:
     settings = get_settings()
     poll_ms = settings.poll_interval_ms
 
-    # Wait for embedding service
+    # Wait for the sibling API process to finish loading the model
     logger.info("🚀 Optimized Python ingestion worker starting...")
-    logger.info("⏳ Waiting for embedding service...")
-    ready = await wait_for_service(max_wait_s=120)
+    logger.info("⏳ Waiting for the unified API embedding endpoint...")
+    ready = await wait_for_service()
     if not ready:
         logger.error("❌ Embedding service not available. Exiting.")
         return

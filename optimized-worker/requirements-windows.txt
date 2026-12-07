@@ -1,0 +1,2 @@
+# Windows shares the PyTorch/SentenceTransformers runtime with Linux.
+-r requirements.txt

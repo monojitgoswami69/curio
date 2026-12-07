@@ -1,0 +1,55 @@
+# Unified Python Backend Deployment
+
+This service replaces the separately deployed embedding service and ingestion worker. The container starts FastAPI plus a supervised PostgreSQL-backed ingestion consumer.
+
+For a local full-stack run, copy the repository root `.env.example` to `.env.local`; the supervisor loads that shared configuration. Use this directory's `.env.example` only when running the Python backend separately from the repository root web configuration or when preparing its environment settings.
+
+## Required environment
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Same PostgreSQL/Neon database used by Next.js; must include pgvector |
+| `JWT_SECRET` | Must exactly match the Next.js app's signing secret |
+| `EMBEDDING_API_KEY` | Protects `/embed` and `/embed/batch`; generate a strong secret |
+| `EMBEDDING_MODEL`, `LOCAL_EMBEDDING_MODEL` | Keep both aliases set to `intfloat/e5-small-v2` unless deliberately changing the model |
+| `EMBEDDING_DIM`, `LOCAL_EMBEDDING_DIM` | Keep both aliases at `384` for E5 small v2 |
+| `EMBEDDING_BACKEND` | Optional; supervisor selects `pytorch` on Linux/Docker/Windows and `mlx` on Apple Silicon macOS |
+| `EMBEDDING_BATCH_SIZE` | Optional override; MLX defaults to `1`, PyTorch to `4` |
+| `EMBEDDING_CACHE_MAX_SIZE` | Optional query-vector cache capacity; default `64` |
+| `STORAGE_PROVIDER` | Use `r2` for deployed environments; `local` is for development on a shared persistent path |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Required source-file storage settings when using R2; keep existing bucket names if they contain uploaded files |
+| `R2_PUBLIC_DOMAIN` | Optional public preview/download domain for R2-hosted files |
+| `GEMINI_API_KEY` | Required when Gemini-backed chat and generation are enabled |
+| `GEMINI_MODEL`, `GEMINI_MODEL_CHAT`, `GEMINI_MODEL_FLASH` | Optional provider model names; chat and generation-specific names fall back to `GEMINI_MODEL` |
+| `AI_PROVIDER_EGRESS_ENABLED` | Set `true` to allow Gemini chat, generation, and concept-extraction requests. Questions, relevant history, and retrieved course excerpts can be sent to the provider. |
+| `LLM_FALLBACK_URL`, `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_TIMEOUT_MS` | Optional OpenAI-compatible fallback after Gemini failure. The current client sends no authorization header; use only a trusted private endpoint that does not require separate authentication. |
+| `CHUNK_SIZE`, `CHUNK_OVERLAP`, `CHUNK_TOKENIZER` | Current defaults: 320 tokens, 48-token overlap, E5 small v2 tokenizer |
+| `TESSERACT_LANGS` | OCR language packs to use; default `eng+hin` |
+| `POLL_INTERVAL_MS`, `MAX_ATTEMPTS` | Optional ingestion queue polling interval and retry cap; defaults are `5000` ms and `3` attempts |
+| `LOCAL_STORAGE_PATH` | Optional local source-file directory; use only when the web app and backend share that persistent storage |
+| `PORT` | Hosting-provided listening port; do not replace it with a fixed value in hosted deployments |
+
+On the Next.js service, set `CURIO_BACKEND_URL` to the reachable backend origin at build time and use the same `DATABASE_URL` and `JWT_SECRET`. Next.js records rewrites in the build output, so rebuild after changing or removing this value. The rewrite keeps browser calls on the Next.js origin and forwards the existing `httpOnly` cookies. The configured proxy accepts request bodies up to the backend's upload limit and allows up to 130 seconds of upstream inactivity; the hosting platform may impose a shorter request or stream deadline.
+
+Set `AI_PROVIDER_EGRESS_ENABLED=true` on the Python service to preserve Gemini chat and study-material generation. Set it on Next.js as well if using the legacy fallback routes. When unset or false, Python and the retained Next.js fallback handlers block external provider and fallback calls.
+
+## Render
+
+The repository's `render.yaml` defines the backend service from this directory, Docker runtime, and `/health` health check. Connect the repository and deploy that manifest. Render generates `EMBEDDING_API_KEY`; set the same value on any trusted internal client that calls the embed endpoints. Enter the database, JWT, Gemini, and R2 values in the service environment. Do not publish API keys as `NEXT_PUBLIC_*` values.
+
+The service reports unhealthy until E5 has loaded and warmed. Initial model download can extend the first start; subsequent starts use the container cache only if the platform preserves it, so the worker must tolerate a fresh download. Render's Blueprint generates `EMBEDDING_API_KEY`; keep it server-side and share it only with trusted internal embedding clients.
+
+## Heroku
+
+`heroku.yml` builds the Dockerfile in `optimized-worker/`. The app must use Heroku's Container Stack for this manifest. Configure the same environment listed above, then deploy the repository branch. The process listens on Heroku's injected `PORT`; it should not be replaced with a fixed port. The web process supervisor terminates the API and ingestion child together when Heroku stops the dyno.
+
+## Local native backend
+
+Run from the repository root after installing one platform requirements file:
+
+```bash
+cd optimized-worker
+python -m worker.api.supervisor
+```
+
+The supervisor selects MLX on Apple Silicon macOS and PyTorch on Windows/Linux. To set an explicit choice, configure `EMBEDDING_BACKEND=mlx` or `EMBEDDING_BACKEND=pytorch`. `EMBEDDING_API_KEY` must be set before startup. The API can be run alone with `python -m uvicorn worker.api.mac.main:app` on macOS or `python -m uvicorn worker.api.windows.main:app` on Windows, but the supervisor is required for ingestion processing.

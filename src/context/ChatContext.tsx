@@ -22,7 +22,7 @@ interface ChatContextValue {
   handleSendMessage: (
     text: string,
     contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string },
-    historyOverride?: Array<{ role: string; content: string }>
+    options?: { regenerate?: boolean }
   ) => Promise<void>;
   handleRegenerate: () => Promise<void>;
   exportChat: (chatId: string) => Promise<void>;
@@ -279,7 +279,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const handleSendMessage = async (
     text: string,
     contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string },
-    historyOverride?: Array<{ role: string; content: string }>
+    options?: { regenerate?: boolean }
   ) => {
     if (!text.trim() || isStreaming) return;
 
@@ -288,6 +288,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       targetChatId = await handleNewChat(text.slice(0, 30));
       if (!targetChatId) return;
     }
+    const regenerate = options?.regenerate === true;
+    const existingMessages = chats.find((c) => c.id === targetChatId)?.messages ?? [];
+    const previousAssistant = regenerate && existingMessages[existingMessages.length - 1]?.role === 'assistant'
+      ? existingMessages[existingMessages.length - 1]
+      : undefined;
+    let regenerationConflict = false;
 
     const userMessage: ChatMessage = {
       role: 'user',
@@ -296,12 +302,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       filter: contextFilter,
     };
 
-    // Add user message to UI immediately
-    setChats((prev) =>
-      prev.map((c) =>
-        c.id === targetChatId ? { ...c, messages: [...c.messages, userMessage] } : c
-      )
-    );
+    // A normal send adds a new user turn; regeneration keeps the existing
+    // question in place and replaces only its answer placeholder.
+    if (!regenerate) {
+      setChats((prev) =>
+        prev.map((c) =>
+          c.id === targetChatId ? { ...c, messages: [...c.messages, userMessage] } : c
+        )
+      );
+    }
 
     // Prepare placeholder assistant message
     const placeholderAssistant: ChatMessage = {
@@ -311,23 +320,21 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     };
 
     setChats((prev) =>
-      prev.map((c) =>
-        c.id === targetChatId ? { ...c, messages: [...c.messages, placeholderAssistant] } : c
-      )
+      prev.map((c) => {
+        if (c.id !== targetChatId) return c;
+        const messages = [...c.messages];
+        if (regenerate && messages[messages.length - 1]?.role === 'assistant') {
+          messages[messages.length - 1] = { ...messages[messages.length - 1], ...placeholderAssistant };
+        } else {
+          messages.push(placeholderAssistant);
+        }
+        return { ...c, messages };
+      })
     );
 
     setIsStreaming(true);
 
     try {
-      const activeChat = chats.find((c) => c.id === targetChatId);
-      // historyOverride is used by regenerate — the caller provides the exact
-      // pre-message history so the stale closure can't leak the old reply.
-      const historySource = historyOverride ?? activeChat?.messages ?? [];
-      const history = historySource.map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
-
       const response = await fetch('/api/v1/query/stream', {
         method: 'POST',
         credentials: 'same-origin',
@@ -337,6 +344,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({
           message: text,
           session_id: targetChatId,
+          regenerate,
           stream: profile?.stream,
           semester: profile?.sem,
           section: profile?.section,
@@ -344,7 +352,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           file_name: contextFilter?.file_name,
           subject: contextFilter?.subject,
           module: contextFilter?.module,
-          history,
         }),
       });
 
@@ -390,6 +397,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             try {
               const parsed = JSON.parse(dataStr);
               if (parsed.error) {
+                if (parsed.regeneration_conflict) regenerationConflict = true;
                 // Mid-stream server failure — show it instead of a blank bubble
                 streamErrorMsg = `⚠️ ${parsed.error}`;
                 setChats((prev) =>
@@ -497,11 +505,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           const msgs = [...c.messages];
           const lastIdx = msgs.length - 1;
           if (lastIdx >= 0) {
-            msgs[lastIdx] = {
-              ...msgs[lastIdx],
-              content: finalContent,
-              sources: streamSources.length > 0 ? streamSources : undefined,
-            };
+            msgs[lastIdx] = regenerationConflict && previousAssistant
+              ? previousAssistant
+              : {
+                  ...msgs[lastIdx],
+                  content: finalContent,
+                  sources: streamSources.length > 0 ? streamSources : undefined,
+                };
           }
           return { ...c, messages: msgs };
         })
@@ -514,10 +524,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           const msgs = [...c.messages];
           const lastIdx = msgs.length - 1;
           if (lastIdx >= 0) {
-            msgs[lastIdx] = {
-              ...msgs[lastIdx],
-              content: `⚠️ Sorry, I encountered an issue: ${err.message}. Please try asking again.`,
-            };
+            msgs[lastIdx] = regenerate && previousAssistant
+              ? previousAssistant
+              : {
+                  ...msgs[lastIdx],
+                  content: `⚠️ Sorry, I encountered an issue: ${err.message}. Please try asking again.`,
+                };
           }
           return { ...c, messages: msgs };
         })
@@ -540,16 +552,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
     }
     if (lastUserIdx === -1) return;
+    if (lastUserIdx !== msgs.length - 2 || msgs[msgs.length - 1]?.role !== 'assistant') return;
     const userMsg = msgs[lastUserIdx];
-    const historyBefore = msgs.slice(0, lastUserIdx).map((m) => ({ role: m.role, content: m.content }));
-    // Truncate the UI back to just before the user message — handleSendMessage
-    // re-adds it and streams a fresh answer with the original retrieval filter.
-    setChats((prev) =>
-      prev.map((c) =>
-        c.id === currentChatId ? { ...c, messages: c.messages.slice(0, lastUserIdx) } : c
-      )
-    );
-    await handleSendMessage(userMsg.content, userMsg.filter, historyBefore);
+    // Keep the saved user turn and old answer in the transcript. The server
+    // validates the latest turn and atomically replaces only that answer.
+    await handleSendMessage(userMsg.content, userMsg.filter, { regenerate: true });
   }, [chats, currentChatId, isStreaming, handleSendMessage]);
 
   return (

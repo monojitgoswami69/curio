@@ -56,19 +56,22 @@ graph TD
 ## Current Baseline: v2.0 Architecture Summary
 
 As of version 2.0, Curio provides:
-1. **Three-Process Microservice Topology**:
-   - **Next.js 16 Web Core** (App Router, Server Actions, Server-Sent Events streaming, Drizzle ORM).
-   - **FastAPI Embedding Service** (`intfloat/e5-small-v2` 384-dim English dense vectors with LRU caching; reranking disabled to fit low-memory deployment).
-   - **Optimized Python Ingestion Worker** (PyMuPDF C-bindings, Tesseract OCR for dual English/Hindi, sliding-window chunking).
-2. **Deterministic Role & Academic Scoping**:
-   - Quad-dimensional isolation: `Stream` × `Semester` × `Section` × `Subject` with hierarchical wildcards (`General`).
-   - Role-based views: `Admin`, `HOD`, `Faculty`, and pre-enrolled `Student`.
-3. **Local Dockerized Volume Storage**:
-   - Self-contained `.storage/course_materials/` directory eliminating third-party cloud storage dependencies.
-   - Streaming PDF endpoints with byte-range support and native in-browser viewing.
-4. **Adaptive MCQ Generation & Real-Time Tracking**:
-   - Persistent PostgreSQL quizzes with `available`, `incomplete`, and `completed` lifecycle tracking.
-   - Socratic LLM streaming with diagonal inline citations and direct end-of-message source chips.
+1. **Two-Service Application Topology**:
+   - **Next.js 16 web app** for the UI, authentication, ordinary account/institution operations, analytics, and same-origin API proxying.
+   - **Unified Python backend deployment** for FastAPI and a supervised PostgreSQL-backed ingestion consumer. The consumer uses the API's in-process E5 model through loopback rather than loading a second copy.
+2. **English-First Retrieval and Tutoring**:
+   - `intfloat/e5-small-v2` produces 384-dimensional vectors. Current retrieval searches vector Top 25 and full-text Top 15, fuses with RRF `k=60`, and supplies up to Top 12 chunks to chat by default. The production Python path has no reranker.
+   - Gemini chat and study-material generation run only when `AI_PROVIDER_EGRESS_ENABLED=true`. In that mode, the user's question, relevant history, and retrieved course excerpts are sent to the configured provider.
+3. **Document Ingestion and Storage**:
+   - The unified Python consumer extracts PDF, DOCX, PPTX, Markdown, text, and supported image files; uses Tesseract OCR (`eng+hin` by default); chunks with a 320-token target and 48-token overlap; and stores vectors in PostgreSQL with pgvector.
+   - Local `.storage/` is for development. Deployed source files use the configured object store, currently Cloudflare R2.
+4. **Deterministic Role & Academic Scoping**:
+   - Stream, semester, section, and subject filters with `General` wildcards.
+   - Role-based views for admin, HOD, faculty, and pre-enrolled students.
+5. **Study and Institutional Features**:
+   - Persistent PostgreSQL quizzes and student progress, Socratic chat with citations, curriculum management, enrollment, and role-scoped analytics.
+
+The unified backend supports native MLX inference on Apple Silicon and PyTorch/SentenceTransformers on Windows, Linux, Docker, Heroku, and Render. See [`architecture.md`](architecture.md) and [`optimized-worker/DEPLOYMENT.md`](optimized-worker/DEPLOYMENT.md) for the current service boundary and deployment configuration.
 
 ---
 

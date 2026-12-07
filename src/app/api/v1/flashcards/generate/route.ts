@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
-import { generateFlashcards } from '@/lib/server/llm';
+import { generateFlashcards, ProviderEgressDisabledError } from '@/lib/server/llm';
 import { resolveScope, dashboardScopeClause } from '@/lib/server/analyticsScope';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 
@@ -130,6 +130,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('Flashcard generation error:', err);
-    return NextResponse.json({ detail: err.message || 'Failed to generate flashcards' }, { status: 500 });
+    return NextResponse.json({ detail: err.message || 'Failed to generate flashcards' }, { status: err instanceof ProviderEgressDisabledError ? err.statusCode : 500 });
   }
 }

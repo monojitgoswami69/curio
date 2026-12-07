@@ -2,7 +2,7 @@
 
 **Curio — Learn by asking better questions.**
 
-An English-first AI academic learning platform for tutoring, study materials, quizzes, and institutional insight. It provides curriculum-aligned Socratic tutoring, hybrid vector and full-text retrieval, a local embedding service, asynchronous document ingestion, academic scoping, and role-based analytics.
+An English-first AI academic learning platform for tutoring, study materials, quizzes, and institutional insight. It provides curriculum-aligned Socratic tutoring, hybrid vector and full-text retrieval, a unified Python AI backend, asynchronous document ingestion, academic scoping, and role-based analytics.
 
 ---
 
@@ -13,15 +13,16 @@ Curio is the product name. The local PostgreSQL database name (`siksha_saathi`),
 ## Core Features
 
 ### Student Portal
-- **Socratic AI Tutor**: streaming Gemini chat that guides via probing questions; answers are strictly grounded in the student's own course materials.
-- **Hybrid RAG (Vector + Full-Text RRF)**: pgvector cosine + `tsvector` keyword search via Reciprocal Rank Fusion. Full-text uses the `simple` config — **multilingual** (English, Hindi, …) content is searchable.
+- **Socratic AI Tutor**: streaming Gemini chat that guides through probing questions and uses the student's scoped course materials as evidence.
+- **Hybrid RAG (Vector + Full-Text RRF)**: pgvector cosine + `tsvector` keyword search via Reciprocal Rank Fusion. Full-text uses PostgreSQL's `simple` configuration.
 - **Chunk-level citations**: the LLM cites `[[#n]]` ordinals; the UI renders inline clickable chips that open a cited-passage highlight panel + deep-link the PDF page. Every cited chunk carries `paragraph_id`, `chunk_type`, `char_start/char_end`, `file_name`.
 - **Scoped materials**: a student only ever sees/retrieves chunks matching their **stream + semester + section** (with per-dimension `General` wildcards). Subject/file filters available in-chat and in-exam.
 - **Adaptive Quizzes**: MCQ generation scoped to the student's materials, with subject + file filters.
+- **Study cards and assignment questions**: course-grounded flashcard and assignment-question generation, with review and submission flows handled by the web app.
 - **No self-registration**: students are admin-enrolled (CSV) with all academic fields required; Google login only succeeds if the email is pre-enrolled. Students cannot self-edit stream/semester/section/roll.
 
 ### Faculty & Admin Dashboard
-- **Background ingestion worker** (`/optimized-worker`) — text extraction (PyMuPDF), per-page OCR, and local E5 embeddings run without serverless timeouts. The web app only enqueues a DB job and returns `202`.
+- **Unified AI backend** (`optimized-worker/`) — chat, RAG, query embedding, study-material generation, document ingestion, OCR, chunking, and indexing run in one Python deployment. The web app keeps the UI and ordinary account/institution CRUD routes.
 - **Roles**: `admin` (full access), `hod` (their stream, incl. faculty performance), `faculty` (what they teach), `student`.
 - **Manage Faculty** page: create/update HODs/faculty, assign stream+department+role, reset passwords, delete (guards against last-admin removal / self-delete).
 - **Faculty Performance**: HOD sees faculty in their stream — subjects/semesters/sections each teaches + per-subject query heatmaps.
@@ -32,23 +33,21 @@ Curio is the product name. The local PostgreSQL database name (`siksha_saathi`),
 
 ## Architecture & Tech Stack
 
-Curio runs as a **three-process local stack**:
+Curio runs as two application services plus PostgreSQL. The Python service supervises an API process and an ingestion queue consumer in the same deployment:
 
 | Process | Technology | Port | Role |
 |---|---|---|---|
-| **Web app** | Next.js 16 (App Router, Turbopack) | `:3000` | UI, API routes, query pipeline, Gemini streaming |
-| **Embedding service** | FastAPI + `intfloat/e5-small-v2` | `:8100` | Loads model once; reranker disabled; key-protected embedding endpoints when exposed publicly |
-| **Ingestion worker** | Python (PyMuPDF, pytesseract, httpx) | background | Job polling, extraction, OCR, chunking, embedding via service |
+| **Web app** | Next.js 16 (App Router) | `:3000` | UI, authentication, ordinary CRUD and analytics; same-origin rewrites proxy AI endpoints |
+| **Unified AI backend** | FastAPI + E5 + PyMuPDF/Tesseract | `:8100` + supervised consumer | Chat/RAG, hybrid retrieval, embeddings, generation, upload and document processing |
 
 | Layer | Technology |
 |---|---|
 | **Database** | PostgreSQL (NeonDB) + `pgvector` (HNSW) + Drizzle ORM |
-| **Search** | Hybrid: pgvector cosine + `tsvector` (`simple`/multilingual) via RRF |
-| **LLM** | Google Gemini (streaming Socratic chat, quiz generation) |
+| **Search** | Hybrid: pgvector cosine + `tsvector` (`simple`) via RRF |
+| **LLM** | Google Gemini (streaming chat and course-grounded quiz, assignment, and flashcard generation) |
 | **Embeddings** | `intfloat/e5-small-v2` (English, 384-dim; vectors must be regenerated when changing embedding models) |
-| **PDF** | PyMuPDF (C library, ~10ms for 5MB PDF) |
-| **OCR** | pytesseract (eng+hin) |
-| **Storage** | Cloudflare R2 (S3-compatible, zero-cost egress) |
+| **Document extraction** | PyMuPDF, python-pptx, mammoth, text decoders, Pillow and Tesseract OCR (`eng+hin` by default) |
+| **Storage** | Local `.storage/` for development; Cloudflare R2 for deployed source files |
 | **Auth** | `httpOnly` cookies, JWT (`jose`), `bcryptjs`, Google OAuth 2.0 |
 
 See [`architecture.md`](architecture.md) for detailed data flow diagrams and module breakdown.
@@ -64,7 +63,7 @@ See [`architecture.md`](architecture.md) for detailed data flow diagrams and mod
 | `faculty` | Documents **they uploaded** (what they teach) + analytics on those materials |
 | `student` | Chunks matching their stream+semester+section (+ `General` per dimension) |
 
-Scoping is enforced server-side in every retrieval/analytics/listing route via `src/lib/server/analyticsScope.ts`. `document_id` filters are AND-ed with scope (never bypass). HOD/faculty cannot self-reassign their stream.
+Scoping is enforced server-side in every retrieval, analytics, and listing route. `document_id` filters are AND-ed with scope (never bypass). HOD/faculty cannot self-reassign their stream.
 
 ---
 
@@ -83,33 +82,35 @@ curio/
 │   ├── context/                  # StudentAuth, AdminAuth, Chat, Toast
 │   ├── db/schema.ts              # Drizzle ORM schema
 │   └── lib/server/               # Server modules:
-│       ├── embeddingRouter.ts    #   → routes to local embedding service
-│       ├── localEmbeddings.ts    #   → HTTP client for localhost:8100
-│       ├── llm.ts                #   → Gemini streaming
+│       ├── embeddingRouter.ts    #   → legacy Next.js fallback query embedding helper
+│       ├── localEmbeddings.ts    #   → legacy Next.js fallback HTTP embedding helper
+│       ├── llm.ts                #   → legacy Next.js provider helper during rollback
 │       ├── analyticsScope.ts     #   → role-based scoping
 │       ├── auth.ts               #   → JWT, OAuth, sessions
 │       ├── db.ts                 #   → PostgreSQL pool
 │       ├── storage.ts            #   → Cloudflare R2
 │       └── audit.ts              #   → action logging
 │
-├── embedding-service/            # FastAPI embedding microservice
-│   └── app/
-│       ├── main.py               # FastAPI app (lifespan model loading)
-│       ├── model.py              # SentenceTransformer singleton
-│       ├── cache.py              # LRU cache (2000 entries)
-│       ├── schemas.py            # Request/response models
-│       └── config.py             # Pydantic Settings
-│
-├── optimized-worker/             # Python ingestion worker
+├── optimized-worker/             # Unified Python AI API + ingestion consumer
+│   ├── requirements-mac.txt      # Native Apple Silicon MLX runtime
+│   ├── requirements-windows.txt  # Windows PyTorch runtime
 │   └── worker/
 │       ├── main.py               # Job polling loop
 │       ├── pipeline.py           # PyMuPDF + OCR extraction
 │       ├── chunking.py           # Paragraph-aware splitting
-│       ├── embeddings.py         # HTTP client for embedding service
-│       ├── db.py                 # Async psycopg3 pool
-│       ├── storage.py            # R2 download
-│       ├── ocr.py                # pytesseract wrapper
-│       └── config.py             # Pydantic Settings
+│       ├── api/main.py           # FastAPI app, health and E5 endpoints
+│       ├── api/chat.py           # Chat, retrieval, sessions and citations
+│       ├── api/generation.py     # Quiz, assignment and flashcard generation
+│       ├── api/ingestion.py      # Upload, job, document and chunk endpoints
+│       ├── api/scope.py          # Shared academic-access checks
+│       ├── api/supervisor.py     # API + ingestion consumer process supervisor
+│       ├── api/backends/mlx.py   # Apple Silicon native inference
+│       ├── api/mac/main.py       # Apple Silicon entry point
+│       ├── api/windows/main.py   # Windows PyTorch entry point
+│       ├── embeddings.py         # Loopback embedding client for ingestion batches
+│       ├── db.py / storage.py    # PostgreSQL and source-file storage helpers
+│       └── ocr.py                # Tesseract OCR integration
+├── embedding-service/            # Retired standalone service; kept for reference
 │
 ├── db-scripts/                   # Database management scripts
 ├── drizzle/                      # Drizzle ORM migrations
@@ -135,9 +136,9 @@ npm run db:generate   # sync drizzle migrations from schema.ts
 
 ## Getting Started
 
-### Unified Docker Stack (Recommended)
+### Local Docker Development Stack
 
-Run the entire stack (PostgreSQL with pgvector, FastAPI embedding service, ingestion worker, and Next.js web) natively in containers with zero host configuration:
+Run the local development stack (PostgreSQL with pgvector, unified Python AI backend, and Next.js web) in containers:
 
 ```bash
 # 1. Copy environment variables
@@ -157,15 +158,14 @@ npm run docker:down
 ```
 
 - **Next.js Web UI**: [http://localhost:3000](http://localhost:3000)
-- **Embedding Service**: [http://localhost:8100/health](http://localhost:8100/health)
+- **Unified Python API**: [http://localhost:8100/health](http://localhost:8100/health)
 - **PostgreSQL Database**: `localhost:5432` (`siksha_saathi`, a legacy database identifier retained for existing data; bound to localhost only)
 
-**Admin account:** the `db-init` container migrates + seeds the database on startup
-(idempotent; non-destructive journal-based migrations). Set `SEED_ADMIN_EMAIL` /
-`SEED_ADMIN_PASSWORD` in `.env.local` to control the credentials. If
-`SEED_ADMIN_PASSWORD` is unset, a **one-time random password is printed once** to
-`docker compose logs db-init` — copy it from there (it is never stored in plaintext,
-and an existing admin's password is never silently reset by re-seeding).
+**Admin account:** the `db-init` container synchronizes the schema with Drizzle and seeds the database on startup. Run it only against the intended local database; schema sync can change the database structure. Set `SEED_ADMIN_EMAIL` /
+`SEED_ADMIN_PASSWORD` in `.env.local` to control the credentials. On a fresh
+database without it, a **one-time random password is printed** in
+`docker compose logs db-init` — copy it from there. It is not stored in plaintext,
+and an existing admin's password is not reset by re-seeding.
 
 ---
 
@@ -175,65 +175,85 @@ If running directly on the host machine without Docker containers:
 
 #### Prerequisites
 - Node.js 20+
-- Python 3.9+ with pip
+- Python 3.11 with pip (use the platform-specific unified-backend requirements below)
 - PostgreSQL 16 with pgvector extension
+- Tesseract OCR installed on the host and available on `PATH`; install the English language data and Hindi data if using the default `eng+hin` setting
 
-#### 1. Setup Dependencies
+#### 1. Configure environment and install dependencies
+
 ```bash
 npm install
-cp .env.example .env.local
+test -e .env.local || cp .env.example .env.local
 
+# macOS Apple Silicon: MLX runtime, no PyTorch/SentenceTransformers
 cd optimized-worker
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-cd ../embedding-service
-pip install -r requirements.txt
+python -m pip install -r requirements-mac.txt
 cd ..
 ```
 
-#### 2. Start Services Individually
-```bash
-# 1. Embedding service (terminal 1)
-source optimized-worker/.venv/bin/activate
-cd embedding-service && uvicorn app.main:app --host 127.0.0.1 --port 8100
+On Windows, create the worker environment in PowerShell instead:
 
-# 2. Next.js (terminal 2)
-npm run dev
-
-# 3. Ingestion worker (terminal 3)
-source optimized-worker/.venv/bin/activate
-python -m worker.main
+```powershell
+npm install
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+Set-Location optimized-worker
+py -3.11 -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -r requirements-windows.txt
+Set-Location ..
 ```
 
-> **The embedding service must be running** before Next.js or the worker can process queries/ingestion.
-> **The worker must be running** for uploaded documents to be indexed. Without it, documents stay `processing`.
+#### 2. Start the unified backend and web app
+
+Check that `.env.local` has a local `DATABASE_URL`, a non-placeholder `JWT_SECRET`, and an `EMBEDDING_API_KEY`. Add a valid `GEMINI_API_KEY` and keep `AI_PROVIDER_EGRESS_ENABLED=true` to use the current Gemini chat and generation flow. With provider egress enabled, the student's question, relevant chat history, and retrieved course excerpts are sent to Gemini. Set `CURIO_BACKEND_URL=http://127.0.0.1:8100` for the Next.js development server. The supervisor starts the API and ingestion consumer together; it selects MLX on Apple Silicon and PyTorch on Windows/Linux unless `EMBEDDING_BACKEND` overrides that choice.
+
+```bash
+cd optimized-worker
+./.venv/bin/python -m worker.api.supervisor
+```
+
+In another terminal:
+
+```bash
+npm run dev
+```
+
+On Windows, use PowerShell:
+
+```powershell
+Set-Location optimized-worker
+& .\.venv\Scripts\python.exe -m worker.api.supervisor
+```
+
+Docker Compose starts PostgreSQL, the unified Python backend, and Next.js with the same routing. Uploaded documents remain in `processing` until the supervised ingestion consumer completes them. This Compose configuration is for local development; the root web Dockerfile runs `next dev`.
 
 ---
 
 ## Environment
 
-Key variables (see `.env.example` / `embedding-service/.env.example`):
+Use the root [`.env.example`](.env.example) as the local full-stack template. It is loaded by Next.js and, through the Python supervisor, by the unified backend. `optimized-worker/.env.example` is the backend-only template for running or deploying that service separately. Neither file contains production credentials.
 
-```env
-DATABASE_URL=postgresql://...
-GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-3.5-flash-lite
-JWT_SECRET=...
-SEED_ADMIN_EMAIL=admin@curio.test
-# SEED_ADMIN_PASSWORD=your-chosen-admin-password (leave unset for a one-time random password)
-# Cloudflare R2 / Google OAuth ...
-```
+| Variable | Used by | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Next.js and Python | Same PostgreSQL database with `pgvector`; Python uses it for auth scope, retrieval, ingestion jobs and persistence. |
+| `JWT_SECRET` | Next.js and Python | Must be identical on both services so Python can verify the web app's HS256 cookies/tokens. |
+| `CURIO_BACKEND_URL` | Next.js | Python backend origin. Set it before a production `next build`; rewrites are included in the build output. In `next dev`, set it before starting the dev server. |
+| `EMBEDDING_API_KEY` | Python and trusted internal callers | Protects `/embed` and `/embed/batch`; use a unique strong secret outside local development. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL*` | Python; retained Next.js rollback handlers | Provider credentials and model selection for chat and study-material generation. Keep these server-side. |
+| `AI_PROVIDER_EGRESS_ENABLED` | Python and Next.js fallback | Must be `true` to allow Gemini requests. This sends the question, relevant conversation history, and retrieved course excerpts to the provider; a configured fallback endpoint can receive the same prompt if Gemini fails. |
+| `LLM_FALLBACK_URL`, `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_TIMEOUT_MS` | Python and Next.js fallback | Optional OpenAI-compatible fallback after Gemini failure. The current client sends no authorization header, so configure only a trusted private endpoint that requires no separate API authentication. |
+| `EMBEDDING_MODEL`, `LOCAL_EMBEDDING_MODEL`, dimensions | Python | Keep both model names and both dimension values aligned; the API and ingestion consumer read different aliases. Defaults are E5 small v2 and 384 dimensions. |
+| `EMBEDDING_BACKEND`, `EMBEDDING_BATCH_SIZE` | Python | Optional inference selection. The supervisor defaults to MLX on Apple Silicon and PyTorch elsewhere; MLX defaults to batch 1 and PyTorch to batch 4. |
+| `STORAGE_PROVIDER`, `R2_*`, `LOCAL_STORAGE_PATH` | Python | Local filesystem storage for development or R2 for deployment. The web app and backend must share the same source-file storage. |
+| `CHUNK_SIZE`, `CHUNK_OVERLAP`, `CHUNK_TOKENIZER` | Python ingestion | Current chunking defaults are 320 E5 tokens with 48-token overlap. |
+| `SEED_ADMIN_*` | Database seed/init | Optional local organization/admin seed values. Leave `SEED_ADMIN_PASSWORD` unset to generate a one-time password during initialization. |
+| `DEFAULT_STUDENT_PASSWORD` | Next.js student enrollment/reset | Initial password used only when an admin does not supply one; replace the example value before enrolling students. |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Next.js browser sign-in | Optional Google OAuth client ID for the configured sign-in flow; it is public client configuration, not a secret. |
 
-Embedding service (in `embedding-service/.env`):
-```env
-EMBEDDING_MODEL=intfloat/e5-small-v2
-EMBEDDING_DIM=384
-EMBEDDING_PORT=8100
-EMBEDDING_BATCH_SIZE=4
-EMBEDDING_CACHE_MAX_SIZE=64
-RERANKER_ENABLED=false
-```
+The unified Python retriever currently uses vector Top 25 + keyword Top 15, RRF with `k=60`, then Top 12 for chat (search defaults to Top 10). `HYBRID_VECTOR_LIMIT`, `HYBRID_KEYWORD_LIMIT`, `RRF_K`, `RETRIEVAL_TOP_K`, and `RERANKER_*` affect only the retained Next.js fallback implementation; they do not tune the Python retriever.
+
+If you change `EMBEDDING_MODEL`, keep `LOCAL_EMBEDDING_MODEL`, both dimension settings, and `CHUNK_TOKENIZER` consistent. Changing the embedding model also requires re-embedding stored chunks.
 
 ---
 
@@ -256,16 +276,43 @@ RERANKER_ENABLED=false
 | `PATCH/DELETE` | `/api/v1/admin/users/:uid` | Update / delete faculty (guards: last admin, self-delete) |
 | `POST` | `/api/v1/admin/users/:uid/password` | Reset password |
 
-### Embedding Service API
+### Unified Backend API
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `localhost:8100/health` | Service readiness (`starting` / `ready`) |
-| `POST` | `localhost:8100/embed` | Single text → 384-dim vector (LRU cached; API-key protected when configured) |
-| `POST` | `localhost:8100/embed/batch` | Up to 32 texts → list of vectors (API-key protected when configured; overloaded inference returns retryable `503`) |
-| `GET` | `localhost:8100/metrics` | Cache hits/misses/size, uptime |
+| `GET` | `localhost:8100/health` | Model readiness and selected backend |
+| `POST` | `localhost:8100/embed` | Single text → 384-dim vector (query LRU cache; API key required) |
+| `POST` | `localhost:8100/embed/batch` | Up to 32 texts → vectors (API key required; overload returns retryable `503`) |
+| `POST` | `/api/v1/query/stream` | Scoped RAG chat SSE, persisted turns and citation metadata |
+| `POST` | `/api/v1/search` | Scoped hybrid vector + full-text retrieval |
+| `GET/POST/PATCH/DELETE` | `/api/v1/sessions/*` | Owned chat-session operations and message history |
+| `POST` | `/api/v1/quiz/generate`, `/assignments/generate`, `/flashcards/generate` | Scoped study-material generation |
+| `POST` | `/api/v1/ingest` | Validates/stores source and atomically queues ingestion |
+| `GET/PATCH/DELETE` | `/api/v1/documents/*` | Processing state, content, concepts, chunks and supported document operations |
+| `GET/POST` | `/api/v1/admin/jobs/*` | Ingestion queue status and retry operations |
+
+Browser calls continue to use the Next.js origin; the configured rewrite forwards the API request and existing `httpOnly` cookies to Python. Do not expose `/embed` endpoints to the public internet without the API key.
+
+## Checks
+
+```bash
+npm run lint
+npm run build -- --webpack
+cd optimized-worker
+./.venv/bin/python -m unittest discover -s tests -v
+```
+
+The build command requires Node dependencies installed. The Python command assumes the worker's platform-specific virtual environment and requirements are installed.
+
+On Windows, run the Python checks from `optimized-worker` with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
 
 
-## Render embedding service
+## Deployment
 
-See [embedding-service/RENDER_DEPLOY.md](embedding-service/RENDER_DEPLOY.md) for the single-service Render deployment steps. The service uses English `intfloat/e5-small-v2`, leaves reranking disabled, and requires a shared API key when public. Existing chunks must be re-embedded before retrieval after this model switch.
+`render.yaml` and `heroku.yml` build the unified Python backend from `optimized-worker/`; they do not deploy the Next.js web app. Configure the frontend as a separate service. Set `CURIO_BACKEND_URL` to the reachable Python service origin **before building Next.js**, then rebuild and deploy whenever it changes. Give both services the same `DATABASE_URL` and `JWT_SECRET`. Set `EMBEDDING_API_KEY` on the Python service (Render generates one in its Blueprint). Set provider credentials and `AI_PROVIDER_EGRESS_ENABLED=true` on the Python service to preserve the Gemini flow; set the flag on the Next.js service too if you need its rollback handlers. Hosting platforms may enforce shorter request or stream timeouts than Next.js's configured 130-second proxy timeout.
+
+See [architecture.md](architecture.md) for service boundaries and [optimized-worker/DEPLOYMENT.md](optimized-worker/DEPLOYMENT.md) for platform-specific environment and launch steps.
