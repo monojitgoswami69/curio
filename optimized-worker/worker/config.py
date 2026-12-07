@@ -35,9 +35,10 @@ class Settings(BaseSettings):
     ocr_min_text_chars: int = Field(default=20, alias="OCR_MIN_TEXT_CHARS")
     ocr_max_pages: int = Field(default=50, alias="OCR_MAX_PAGES")
 
-    # Chunking
-    chunk_size: int = Field(default=800, alias="CHUNK_SIZE")
-    chunk_overlap: int = Field(default=100, alias="CHUNK_OVERLAP")
+    # Token-based chunking uses the embedding model's tokenizer.
+    chunk_size: int = Field(default=320, alias="CHUNK_SIZE")
+    chunk_overlap: int = Field(default=48, alias="CHUNK_OVERLAP")
+    chunk_tokenizer: str = Field(default="intfloat/e5-small-v2", alias="CHUNK_TOKENIZER")
 
     # Worker
     poll_interval_ms: int = Field(default=5000, alias="POLL_INTERVAL_MS")
@@ -50,11 +51,14 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_chunking(self) -> "Settings":
-        # overlap >= size would make the chunker's `start += size - overlap`
-        # never advance — an infinite loop on the first paragraph.
+        if self.chunk_size <= 0:
+            raise ValueError("CHUNK_SIZE must be a positive token count")
+        if self.chunk_overlap < 0:
+            raise ValueError("CHUNK_OVERLAP must be a non-negative token count")
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError(
-                f"CHUNK_OVERLAP ({self.chunk_overlap}) must be smaller than CHUNK_SIZE ({self.chunk_size})"
+                f"CHUNK_OVERLAP ({self.chunk_overlap} tokens) must be smaller than "
+                f"CHUNK_SIZE ({self.chunk_size} tokens)"
             )
         return self
 
