@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     # Model
     model_name: str = Field(default="intfloat/e5-small-v2", alias="EMBEDDING_MODEL")
     model_dim: int = Field(default=384, alias="EMBEDDING_DIM")
-    batch_size: int = Field(default=4, alias="EMBEDDING_BATCH_SIZE")
+    batch_size: int = Field(default=4, alias="EMBEDDING_BATCH_SIZE", ge=1)
 
     # Cache
     cache_max_size: int = Field(default=64, alias="EMBEDDING_CACHE_MAX_SIZE")
@@ -34,3 +34,9 @@ class Settings(BaseSettings):
         "env_file_encoding": "utf-8",
         "extra": "ignore",
     }
+
+
+class MacSettings(Settings):
+    """macOS defaults for native MLX inference; environment values still win."""
+
+    batch_size: int = Field(default=1, alias="EMBEDDING_BATCH_SIZE", ge=1)

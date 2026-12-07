@@ -1,0 +1,15 @@
+# Native Apple Silicon E5 backend. Keep independent from the PyTorch stack in
+# requirements.txt; this environment intentionally has no torch or sentence-transformers.
+fastapi==0.165.1
+opentelemetry-api==1.45.3
+uvicorn[standard]>=0.30.0
+pydantic-settings>=2.5.0
+python-dotenv>=1.0.0
+numpy>=1.26.0
+
+# MLX native backend (benchmark-validated on arm64 macOS 27.2.1 / Python 3.14.10).
+mlx==0.32.5
+mlx-metal==0.32.5
+tokenizers>=0.21.0
+huggingface_hub>=0.26.0
+safetensors>=0.4.5
