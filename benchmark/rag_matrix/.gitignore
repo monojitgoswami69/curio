@@ -7,5 +7,8 @@ results/*
 !results/current_no_rerank.json
 !results/small_no_rerank.json
 !results/probe_512.json
+!results/onnx_o4_no_rerank.json
+!results/onnx_int8_no_rerank.json
+!results/pytorch_batch4_no_rerank.json
 !results/*.docker_stats.csv
 __pycache__/

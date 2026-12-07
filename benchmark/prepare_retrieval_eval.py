@@ -24,7 +24,8 @@ OUTPUT = ROOT / "benchmark" / "results" / "retrieval_corpus_manifest.json"
 # The worker settings require DATABASE_URL even for local PDF processing. Use a
 # deliberately invalid sentinel; this script never imports or calls worker.db.
 os.environ["DATABASE_URL"] = "postgresql://benchmark.invalid/never_used"
-os.environ["CHUNK_SIZE"] = "800"
+os.environ["CHUNK_SIZE"] = "320"
+os.environ["CHUNK_OVERLAP"] = "48"
 os.environ["CHUNK_OVERLAP"] = "100"
 os.environ["TESSERACT_LANGS"] = "eng"
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -101,8 +102,9 @@ async def main() -> dict[str, Any]:
         "source_revision": "see environment.json git_commit",
         "chunking": {
             "implementation": "optimized-worker/worker/chunking.py",
-            "chunk_size_characters": settings.chunk_size,
-            "overlap_characters": settings.chunk_overlap,
+            "chunk_size_tokens": settings.chunk_size,
+            "overlap_tokens": settings.chunk_overlap,
+            "tokenizer": settings.chunk_tokenizer,
             "chunk_id_format": "<filename>#<zero-based chunk_index>",
             "text_storage": "not included; source PDFs are re-extracted at runtime",
         },

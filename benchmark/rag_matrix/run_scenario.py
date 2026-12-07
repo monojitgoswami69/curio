@@ -37,12 +37,12 @@ def stats(values: list[float]) -> dict[str, float | int | None]:
             "p95": round(rank(.95), 4), "min": round(min(values), 4), "max": round(max(values), 4)}
 
 
-def connect(port: int) -> psycopg.Connection:
+def connect(port: int, host: str = "127.0.0.1") -> psycopg.Connection:
     deadline = time.monotonic() + 90
     last_error = None
     while time.monotonic() < deadline:
         try:
-            return psycopg.connect(host="127.0.0.1", port=port, dbname="ragbench",
+            return psycopg.connect(host=host, port=port, dbname="ragbench",
                                    user="bench", password="bench-only", connect_timeout=2)
         except Exception as exc:  # service readiness retry
             last_error = exc
@@ -262,6 +262,7 @@ def main() -> None:
     ap.add_argument("--scenario", required=True, choices=["current_rerank", "small_rerank", "current_no_rerank", "small_no_rerank"])
     ap.add_argument("--api-url", required=True)
     ap.add_argument("--db-port", required=True, type=int)
+    ap.add_argument("--db-host", default="127.0.0.1", help="Database host; set to host.docker.internal when running the harness in Docker")
     ap.add_argument("--data-dir", type=Path, default=Path(__file__).parent / "data")
     ap.add_argument("--output", type=Path)
     ap.add_argument("--query-limit", type=int, help="Deterministically sample an equal count from each scenario")
@@ -282,7 +283,7 @@ def main() -> None:
     health = client.get(args.api_url.rstrip("/") + "/health", timeout=15).json()
     if health.get("status") != "ready":
         raise RuntimeError(f"Embedding service is not ready: {health}")
-    connection = connect(args.db_port)
+    connection = connect(args.db_port, args.db_host)
     with connection:
         ensure_schema(connection)
         ingestion = ingest(connection, args.api_url.rstrip("/"), chunks, client)

@@ -44,7 +44,8 @@ os.environ["RERANKER_ENABLED"] = "false"
 os.environ["TESSERACT_LANGS"] = "eng"
 os.environ["OCR_MIN_TEXT_CHARS"] = "20"
 os.environ["OCR_MAX_PAGES"] = "50"
-os.environ["CHUNK_SIZE"] = "800"
+os.environ["CHUNK_SIZE"] = "320"
+os.environ["CHUNK_OVERLAP"] = "48"
 os.environ["CHUNK_OVERLAP"] = "100"
 os.environ["DATABASE_URL"] = "postgresql://benchmark.invalid/never_used"
 
@@ -404,7 +405,8 @@ def benchmark_ingestion(base_url: str) -> dict[str, Any]:
             "database_indexing_s": None,
             "end_to_end_excluding_database_s": round(extraction_wall_s + chunking_s + embedding_s, 6),
             "full_end_to_end_s": None,
-            "worker_chunk_parameters": {"chunk_size_characters": settings.chunk_size, "overlap_characters": settings.chunk_overlap},
+            "worker_chunk_parameters": {"chunk_size_tokens": settings.chunk_size, "overlap_tokens": settings.chunk_overlap,
+                                         "tokenizer": settings.chunk_tokenizer},
             "extraction_subtimings": extraction.timings,
         })
     ocr_module.ocr_pil_image = original_ocr

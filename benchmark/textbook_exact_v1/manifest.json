@@ -1,0 +1,30 @@
+{
+  "dataset_name": "OpenStax University Physics Volume 1 exact-chunk retrieval benchmark",
+  "version": "1.0.0",
+  "source_title": "University Physics Volume 1",
+  "source_authors": [
+    "Samuel J. Ling",
+    "Jeff Sanny",
+    "Bill Moebs"
+  ],
+  "source_publisher": "OpenStax, Rice University",
+  "source_year": 2016,
+  "source_license": "CC BY 4.0",
+  "source_url": "https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/432?mode=full",
+  "corpus_sha256": "8b67400dcff66e6ecd7e3c989c0365d51bbbbc815e1038c2043a22b5d5fc80e4",
+  "corpus_chunk_count": 2470,
+  "case_count": 122,
+  "answerable_count": 102,
+  "unanswerable_count": 20,
+  "gold_qrel_count": 198,
+  "evidence_quote_normalization": "Verbatim source wording with whitespace normalized",
+  "gold_chunk_id_semantics": "A gold ID is a unique passage that directly supports the answer for this exact query. No page-level, neighboring-chunk, or same-topic credit. Add all independently sufficient answer-bearing chunk IDs during adjudication.",
+  "annotation_status": "curated and manually checked against the cited verbatim passages; exact-quote duplicate chunks are included as co-golds; paraphrastic duplicates should be added during future adjudication before claiming exhaustive qrels",
+  "chunking": {
+    "source": "persisted worker-compatible extraction",
+    "chunk_size_tokens": 320,
+    "overlap_tokens": 48,
+    "embedding_model_max_seq_length": 512,
+    "chunk_count": 2470
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "benchmark": "OpenStax University Physics Volume 1 exact-chunk retrieval v1",
+  "model_name": "all-MiniLM-L6-v2",
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "device": "cpu",
+  "pooling": "SentenceTransformers model default",
+  "similarity": "cosine (L2-normalized dot product)",
+  "query_prefix": "",
+  "passage_prefix": "",
+  "max_sequence_length": 256,
+  "batch_size": 32,
+  "corpus_chunk_count": 2470,
+  "case_count": 122,
+  "answerable_case_count": 102,
+  "unanswerable_case_count": 20,
+  "metrics_answerable_only": {
+    "exact_chunk_hit_at_1": 0.4411764705882353,
+    "exact_chunk_hit_at_5": 0.7745098039215687,
+    "exact_chunk_hit_at_10": 0.8431372549019608,
+    "mrr_at_10": 0.5817927170868348,
+    "qrel_recall_at_1": 0.3600678733031674,
+    "qrel_recall_at_5": 0.6554927099044746,
+    "qrel_recall_at_10": 0.7192286743757332,
+    "definition": "A hit requires any exact gold chunk ID in top k; page, adjacent chunk, and same-topic matches are misses."
+  },
+  "unanswerable_diagnostics": {
+    "top1_cosine_mean": 0.3332021810114384,
+    "top1_cosine_median": 0.3275357037782669,
+    "top1_cosine_p95": 0.5001080498099328,
+    "threshold": null,
+    "top1_at_or_above_threshold": null,
+    "note": "Similarity alone is not a calibrated abstention decision; threshold counts are descriptive only."
+  },
+  "per_chapter_exact_hit_at_5": {
+    "1": 1.0,
+    "2": 0.6666666666666666,
+    "3": 1.0,
+    "4": 0.6666666666666666,
+    "5": 1.0,
+    "6": 1.0,
+    "7": 1.0,
+    "8": 0.5,
+    "9": 0.6666666666666666,
+    "10": 0.6666666666666666,
+    "11": 1.0,
+    "12": 0.5,
+    "13": 0.3333333333333333,
+    "14": 0.6666666666666666,
+    "15": 0.8333333333333334,
+    "16": 0.8333333333333334,
+    "17": 0.8333333333333334
+  },
+  "per_category_exact_hit_at_5": {
+    "application": 0.625,
+    "condition": 0.8235294117647058,
+    "contrast": 0.9411764705882353,
+    "definition": 0.6666666666666666,
+    "formula": 0.7647058823529411,
+    "mechanism": 0.8235294117647058
+  },
+  "timing_seconds": {
+    "corpus_embedding_total": 16.638122582997312,
+    "query_embedding_total_all_cases": 0.08352545800153166,
+    "query_embedding_mean_per_case": 0.0006846349016518988,
+    "note": "These timings exclude model download, model load, application API, lexical retrieval, fusion, reranking, and generation; they are not service latency."
+  },
+  "reproducibility": {
+    "corpus_sha256": "8b67400dcff66e6ecd7e3c989c0365d51bbbbc815e1038c2043a22b5d5fc80e4",
+    "cases_sha256": "81d0e92f94eccea73914da86cd39adbbd4956c9b14e7f5584bc02f1be543cdd9",
+    "python": "3.14.10",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "numpy": "2.4.6",
+    "corpus_file": "corpus_chunks.jsonl",
+    "cases_file": "cases.jsonl"
+  }
+}
