@@ -16,8 +16,8 @@ coverage/
 # Python virtual environments and bytecode (.venv may be a symlink)
 .venv
 venv
-embedding-service/.venv-mac/
-embedding-service/.venv-windows/
+benchmark/legacy_embedding_service/.venv-mac/
+benchmark/legacy_embedding_service/.venv-windows/
 __pycache__/
 *.py[cod]
 

@@ -1,7 +1,7 @@
 /**
- * Embedding Router — Local embedding service client
+ * Embedding Router — Next.js fallback client for the unified Python worker
  *
- * All embeddings go through the local FastAPI service at localhost:8100.
+ * In the fallback path, query embeddings go through the worker at localhost:8100.
  * The service loads intfloat/e5-small-v2 ONCE at startup.
  *
  * Query path:
@@ -11,7 +11,7 @@
 import { getLocalEmbedding } from './localEmbeddings';
 
 /**
- * Get query embedding from the local embedding service.
+ * Get query embedding from the unified worker's local fallback endpoint.
  */
 export async function getQueryEmbedding(text: string): Promise<number[]> {
   return getLocalEmbedding(text);

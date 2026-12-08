@@ -10,7 +10,7 @@ For a local full-stack run, copy the repository root `.env.example` to `.env.loc
 |---|---|
 | `DATABASE_URL` | Same PostgreSQL/Neon database used by Next.js; must include pgvector |
 | `JWT_SECRET` | Must exactly match the Next.js app's signing secret |
-| `EMBEDDING_API_KEY` | Protects `/embed` and `/embed/batch`; generate a strong secret |
+| `CURIO_API_KEY` | Required at startup and checked on loopback-only `/embed` and `/embed/batch` calls |
 | `EMBEDDING_MODEL`, `LOCAL_EMBEDDING_MODEL` | Keep both aliases set to `intfloat/e5-small-v2` unless deliberately changing the model |
 | `EMBEDDING_DIM`, `LOCAL_EMBEDDING_DIM` | Keep both aliases at `384` for E5 small v2 |
 | `EMBEDDING_BACKEND` | Optional; supervisor selects `pytorch` on Linux/Docker/Windows and `mlx` on Apple Silicon macOS |
@@ -37,9 +37,9 @@ Python spaces Sarvam request starts at 48 RPM across chat, generation, and conce
 
 ## Render
 
-The repository's `render.yaml` defines the backend service from this directory, Docker runtime, and `/health` health check. Connect the repository and deploy that manifest. Render generates `EMBEDDING_API_KEY`; set the same value on any trusted internal client that calls the embed endpoints. Enter the database, JWT, Sarvam, and R2 values in the service environment. Do not publish API keys as `NEXT_PUBLIC_*` values.
+The repository's `render.yaml` defines the backend service from this directory, Docker runtime, and `/health` health check. Connect the repository and deploy that manifest. Render generates `CURIO_API_KEY`. The `/embed` and `/embed/batch` routes reject non-loopback clients and also require this key; the ingestion subprocess calls them through `127.0.0.1`. They are not part of the public browser API. Other user-facing routes use JWT authentication. Enter the database, JWT, Sarvam, and R2 values in the service environment. Do not publish API keys as `NEXT_PUBLIC_*` values.
 
-The service reports unhealthy until E5 has loaded and warmed. Initial model download can extend the first start; subsequent starts use the container cache only if the platform preserves it, so the worker must tolerate a fresh download. Render's Blueprint generates `EMBEDDING_API_KEY`; keep it server-side and share it only with trusted internal embedding clients. Add `SARVAM_API_KEY` as a private service secret.
+The service reports unhealthy until E5 has loaded and warmed. Initial model download can extend the first start; subsequent starts use the container cache only if the platform preserves it, so the worker must tolerate a fresh download. Render's Blueprint generates `CURIO_API_KEY`; keep it server-side. Add `SARVAM_API_KEY` as a private service secret.
 
 ## Heroku
 
@@ -54,4 +54,4 @@ cd optimized-worker
 python -m worker.api.supervisor
 ```
 
-The supervisor selects MLX on Apple Silicon macOS and PyTorch on Windows/Linux. To set an explicit choice, configure `EMBEDDING_BACKEND=mlx` or `EMBEDDING_BACKEND=pytorch`. `EMBEDDING_API_KEY` must be set before startup. The API can be run alone with `python -m uvicorn worker.api.mac.main:app` on macOS or `python -m uvicorn worker.api.windows.main:app` on Windows, but the supervisor is required for ingestion processing.
+The supervisor selects MLX on Apple Silicon macOS and PyTorch on Windows/Linux. To set an explicit choice, configure `EMBEDDING_BACKEND=mlx` or `EMBEDDING_BACKEND=pytorch`. `CURIO_API_KEY` must be set before startup. The API can be run alone with `python -m uvicorn worker.api.mac.main:app` on macOS or `python -m uvicorn worker.api.windows.main:app` on Windows, but the supervisor is required for ingestion processing.

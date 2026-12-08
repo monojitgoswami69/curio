@@ -1,1 +1,0 @@
-# embedding-service app package

@@ -381,10 +381,11 @@ flowchart TD
     - Progress webhooks and real-time frontend upload progress bars (`15% OCR complete`, `45% vectorized`).
 
 ### 5.3 On-Campus Air-Gapped Deployment Profile
+- This is a future deployment profile, not the current service topology. Curio currently hosts embedding, RAG, ingestion, and generation in the unified `optimized-worker/` service.
 - **Campus Edge Server Package**:
   - Turnkey Docker Compose / Kubernetes Helm chart for university IT teams.
   - Runs fully on-premise on campus hardware:
-    - 1× Server with 2× NVIDIA RTX 4090 (24GB VRAM) or A5000: Serves local embedding service + quantized SLM inference.
+    - 1× Server with 2× NVIDIA RTX 4090 (24GB VRAM) or A5000: Serves local embedding inference + quantized SLM inference.
     - 1× Application Server (16 vCPU, 32GB RAM): Serves Next.js, PostgreSQL (pgvector), and Redis queue.
   - **Zero external internet requirement**: Operates behind university firewalls over local campus LAN/Wi-Fi.
 

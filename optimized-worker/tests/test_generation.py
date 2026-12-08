@@ -21,7 +21,7 @@ class GenerationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_assignment_generation_is_preview_only(self):
         async def fake_query(sql, params=None):
-            self.assertIn("LIMIT 40", sql)
+            self.assertIn("LIMIT 12000", sql)
             return [{"raw_content": "Class notes", "page_start": 1}]
 
         questions = [{"id": 1, "question": "Q?", "options": [], "correct_option": "A", "explanation": "why"}]
@@ -31,7 +31,9 @@ class GenerationTests(unittest.IsolatedAsyncioTestCase):
                 api.AssignmentRequest(subject="AI", stream="ece", semester="1", section="ece1"),
                 {"uid": "admin-1", "role": "admin", "scope": "dashboard"},
             )
-        self.assertEqual(result, {"questions": questions, "num_questions": 1})
+        self.assertEqual(result["questions"], [{**questions[0], "source_chunk_ids": []}])
+        self.assertEqual(result["num_questions"], 1)
+        self.assertEqual(result["selected_chunk_count"], 1)
         self.assertEqual(db.await_count, 1)
         self.assertNotIn("INSERT", db.await_args.args[0])
 

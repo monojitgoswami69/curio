@@ -2,11 +2,12 @@ node_modules
 .next
 .venv
 optimized-worker/.venv
-embedding-service/.venv
+benchmark/legacy_embedding_service/.venv
 __pycache__
 *.pyc
 .git
 .github
+benchmark
 .storage
 .env.local
 *.tsbuildinfo

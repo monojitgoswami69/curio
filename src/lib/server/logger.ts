@@ -1,7 +1,7 @@
 /**
  * Structured logging with request-scoped IDs — adopt incrementally in the
- * critical request paths (query/stream, ingest) so cross-service failures
- * can be correlated with the worker and embedding-service logs.
+ * critical request paths (query/stream, ingest) so failures across the web
+ * application and unified worker can be correlated.
  */
 import crypto from 'crypto';
 

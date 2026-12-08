@@ -112,8 +112,7 @@ curio/
 │       ├── embeddings.py         # Loopback embedding client for ingestion batches
 │       ├── db.py / storage.py    # PostgreSQL and source-file storage helpers
 │       └── ocr.py                # Tesseract OCR integration
-├── embedding-service/            # Retired standalone service; kept for reference
-│
+├── benchmark/                    # Benchmark index, reports, datasets, and archived benchmark code
 ├── db-scripts/                   # Database management scripts
 ├── drizzle/                      # Drizzle ORM migrations
 ├── docker-compose.yml            # Multi-container Docker Compose orchestration
@@ -209,7 +208,7 @@ Set-Location ..
 
 #### 2. Start the unified backend and web app
 
-Check that `.env.local` has a local `DATABASE_URL`, a non-placeholder `JWT_SECRET`, and an `EMBEDDING_API_KEY`. Set `SARVAM_API_KEY`, `DEEPSEEK_MODEL=deepseekv4.1-flash-1017`, `DEEPSEEK_REASONING_EFFORT=low`, and `AI_PROVIDER_EGRESS_ENABLED=true`. RAG chat, study-material generation, and concept extraction all use this DeepSeek model through Sarvam. Chat questions, relevant history, retrieved course excerpts, and material selected for generation or concept extraction are sent to Sarvam when egress is enabled. Set `CURIO_BACKEND_URL=http://127.0.0.1:8100` for the Next.js development server. The supervisor starts the API and ingestion consumer together; it selects MLX on Apple Silicon and PyTorch on Windows/Linux unless `EMBEDDING_BACKEND` overrides that choice.
+Check that `.env.local` has `DATABASE_URL`, a non-placeholder `JWT_SECRET`, and `CURIO_API_KEY`. Use the same `JWT_SECRET` in the web and Python worker environments. `CURIO_API_KEY` is required by the Python worker and local embedding fallback; `/embed` and `/embed/batch` accept loopback requests only and also validate this key. Student and faculty API requests use JWT authentication. Set `SARVAM_API_KEY`, `DEEPSEEK_MODEL=deepseekv4.1-flash-1017`, `DEEPSEEK_REASONING_EFFORT=low`, and `AI_PROVIDER_EGRESS_ENABLED=true`. RAG chat, study-material generation, and concept extraction all use this DeepSeek model through Sarvam. Chat questions, relevant history, retrieved course excerpts, and material selected for generation or concept extraction are sent to Sarvam when egress is enabled. Set `CURIO_BACKEND_URL=http://127.0.0.1:8100` for the Next.js development server. The supervisor starts the API and ingestion consumer together; it selects MLX on Apple Silicon and PyTorch on Windows/Linux unless `EMBEDDING_BACKEND` overrides that choice.
 
 ```bash
 cd optimized-worker
@@ -242,7 +241,7 @@ Use the root [`.env.example`](.env.example) as the local full-stack template. It
 | `DATABASE_URL` | Next.js and Python | Same PostgreSQL database with `pgvector`; Python uses it for auth scope, retrieval, ingestion jobs and persistence. |
 | `JWT_SECRET` | Next.js and Python | Must be identical on both services so Python can verify the web app's HS256 cookies/tokens. |
 | `CURIO_BACKEND_URL` | Next.js | Python backend origin. Set it before a production `next build`; rewrites are included in the build output. In `next dev`, set it before starting the dev server. |
-| `EMBEDDING_API_KEY` | Python and trusted internal callers | Protects `/embed` and `/embed/batch`; use a unique strong secret outside local development. |
+| `CURIO_API_KEY` | Python worker and local embedding fallback | 32-character alphanumeric secret checked on loopback-only `/embed` and `/embed/batch`; it does not authenticate student/faculty routes. |
 | `DEEPSEEK_MODEL`, `DEEPSEEK_REASONING_EFFORT` | Python and Next.js rollback handlers | Shared model and reasoning level for chat, quiz/assignment generation, flashcards, and concept extraction. Defaults are `deepseekv4.1-flash-1017` and `low`. |
 | `SARVAM_API_KEY` | Python and Next.js rollback handlers | Server-side credential for all DeepSeek requests through Sarvam. Never expose it in a `NEXT_PUBLIC_*` variable. |
 | `AI_PROVIDER_EGRESS_ENABLED` | Python and Next.js rollback handlers | Must be `true` to allow provider requests. Chat sends the question, relevant conversation history, and retrieved course excerpts; generation and concept extraction send their source course text. |
@@ -289,8 +288,8 @@ If you change `EMBEDDING_MODEL`, keep `LOCAL_EMBEDDING_MODEL`, both dimension se
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `localhost:8100/health` | Model readiness and selected backend |
-| `POST` | `localhost:8100/embed` | Single text → 384-dim vector (query LRU cache; API key required) |
-| `POST` | `localhost:8100/embed/batch` | Up to 32 texts → vectors (API key required; overload returns retryable `503`) |
+| `POST` | `127.0.0.1:8100/embed` | Internal, loopback-only single-text E5 vector (query LRU cache; Curio API key required) |
+| `POST` | `127.0.0.1:8100/embed/batch` | Internal, loopback-only; up to 32 texts → vectors (Curio API key required; overload returns retryable `503`) |
 | `POST` | `/api/v1/query/stream` | Scoped RAG chat SSE, persisted turns and citation metadata |
 | `POST` | `/api/v1/search` | Scoped hybrid vector + full-text retrieval |
 | `GET/POST/PATCH/DELETE` | `/api/v1/sessions/*` | Owned chat-session operations and message history |
@@ -299,7 +298,7 @@ If you change `EMBEDDING_MODEL`, keep `LOCAL_EMBEDDING_MODEL`, both dimension se
 | `GET/PATCH/DELETE` | `/api/v1/documents/*` | Processing state, content, concepts, chunks and supported document operations |
 | `GET/POST` | `/api/v1/admin/jobs/*` | Ingestion queue status and retry operations |
 
-Browser calls continue to use the Next.js origin; the configured rewrite forwards the API request and existing `httpOnly` cookies to Python. Do not expose `/embed` endpoints to the public internet without the API key.
+Browser calls continue to use the Next.js origin; the configured rewrite forwards the API request and existing `httpOnly` cookies to Python. `/embed` and `/embed/batch` are internal loopback routes and must not be published as public endpoints, even when the API key is configured.
 
 ## Checks
 
@@ -321,6 +320,6 @@ On Windows, run the Python checks from `optimized-worker` with:
 
 ## Deployment
 
-`render.yaml` and `heroku.yml` build the unified Python backend from `optimized-worker/`; they do not deploy the Next.js web app. Configure the frontend as a separate service. Set `CURIO_BACKEND_URL` to the reachable Python service origin **before building Next.js**, then rebuild and deploy whenever it changes. Give both services the same `DATABASE_URL` and `JWT_SECRET`. Set `EMBEDDING_API_KEY` on the Python service (Render generates one in its Blueprint), add `SARVAM_API_KEY`, set `DEEPSEEK_MODEL=deepseekv4.1-flash-1017`, `DEEPSEEK_REASONING_EFFORT=low`, and `AI_PROVIDER_EGRESS_ENABLED=true`. Hosting platforms may enforce shorter request or stream timeouts than Next.js's configured 130-second proxy timeout.
+`render.yaml` and `heroku.yml` build the unified Python backend from `optimized-worker/`; they do not deploy the Next.js web app. Configure the frontend as a separate service. Set `CURIO_BACKEND_URL` to the reachable Python service origin **before building Next.js**, then rebuild and deploy whenever it changes. Give both services the same `DATABASE_URL` and `JWT_SECRET`. Render generates `CURIO_API_KEY` for the Python worker; the frontend does not need it in production because the embedding HTTP endpoints are loopback-only. Add `SARVAM_API_KEY`, set `DEEPSEEK_MODEL=deepseekv4.1-flash-1017`, `DEEPSEEK_REASONING_EFFORT=low`, and `AI_PROVIDER_EGRESS_ENABLED=true`. Hosting platforms may enforce shorter request or stream timeouts than Next.js's configured 130-second proxy timeout.
 
 See [architecture.md](architecture.md) for service boundaries and [optimized-worker/DEPLOYMENT.md](optimized-worker/DEPLOYMENT.md) for platform-specific environment and launch steps.
