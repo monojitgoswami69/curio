@@ -31,7 +31,7 @@ The FastAPI app in `optimized-worker/worker/api/` owns the stateful AI path:
 | `/api/v1/sessions/*`, `/feedback` | Create, list, update, delete owned study sessions and rate assistant answers |
 | `/api/v1/ingest`, `/documents/*`, `/admin/jobs/*` | Validate uploads and access; persist source; enqueue/retry jobs; expose processing status and chunk context |
 | `/api/v1/quiz/generate`, `/assignments/generate`, `/flashcards/*/generate` | Retrieve scoped material and create AI study content |
-| `/embed`, `/embed/batch` | Protected E5 inference for the ingestion consumer and internal clients |
+| `/embed`, `/embed/batch` | Loopback-only E5 inference for the ingestion consumer and local internal callers; also requires `CURIO_API_KEY` |
 | Background consumer | Poll ingestion jobs; extract PDF/DOCX/PPTX/text and images; OCR pages; chunk; embed; store chunks and concepts |
 
 The unified backend uses the existing `documents`, `ingestion_jobs`, `document_chunks`, `document_chapters`, session, quiz, flashcard, and citation tables. Existing database, storage bucket, and auth-cookie identifiers stay unchanged.
@@ -81,7 +81,7 @@ The same API and ingestion code supports two inference adapters:
 
 ## Environment and secrets
 
-The Next.js and Python services must share `DATABASE_URL` and the same `JWT_SECRET`. Configure `CURIO_BACKEND_URL` on Next.js with the reachable Python service URL. The Python service also needs `EMBEDDING_API_KEY`, model settings, and the storage credentials used by the source documents.
+The Next.js and Python services must share `DATABASE_URL` and the same `JWT_SECRET`. Configure `CURIO_BACKEND_URL` on Next.js with the reachable Python service URL. The Python worker requires `CURIO_API_KEY` for its loopback-only `/embed` and `/embed/batch` inference endpoints; student and faculty APIs continue to use JWT authentication. The Python service also needs model settings and the storage credentials used by the source documents.
 
 `AI_PROVIDER_EGRESS_ENABLED=true` enables DeepSeek via Sarvam for chat, generated study materials, and concept extraction. Keep it false to disable those provider calls. The API key and course content must remain server-side; never expose provider keys through `NEXT_PUBLIC_*` variables.
 

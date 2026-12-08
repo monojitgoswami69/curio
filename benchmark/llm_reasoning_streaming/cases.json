@@ -1,0 +1,187 @@
+{
+  "description": "Five fixed source-grounded questions, each evaluated in both standard and teaching modes; identical text across all models and reasoning settings.",
+  "cases": [
+    {
+      "case_id": "C1-standard",
+      "context_id": "C1",
+      "subject": "Classical mechanics: work and kinetic energy",
+      "book": "OpenStax University Physics, Volume 1",
+      "sections": [
+        "7.1 Work",
+        "7.2 Kinetic Energy and the Work-Energy Theorem",
+        "8.1 Potential Energy of a System"
+      ],
+      "sources": [
+        "https://openstax.org/books/university-physics-volume-1/pages/7-1-work",
+        "https://openstax.org/books/university-physics-volume-1/pages/7-2-kinetic-energy",
+        "https://openstax.org/books/university-physics-volume-1/pages/8-1-potential-energy-of-a-system"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). Work describes energy transferred by a force acting through a displacement. For a constant force, W = F d cos(theta), where theta is the angle between force and displacement; work is measured in joules. Positive work by a force has a component along displacement, negative work has a component opposite displacement, and a force perpendicular to displacement does zero work. The net work by all forces on an object equals its change in kinetic energy: W_net = K_final - K_initial, with K = (1/2)mv^2. Thus zero net work means no change in speed, though direction can change. A spring obeys F_s = -kx; its stored potential energy is U_s = (1/2)kx^2. The spring's force can do negative work while spring potential energy increases. Mechanical energy K+U remains constant when only conservative forces do work. These notes do not give a universal classification of friction in every physical situation.",
+      "mode": "standard",
+      "student_turn": "A 2 kg cart speeds up from 3 m/s to 5 m/s. I got 16 J by calculating 2 × (5−3). What is the net work, and what did I mix up?"
+    },
+    {
+      "case_id": "C1-teaching",
+      "context_id": "C1",
+      "subject": "Classical mechanics: work and kinetic energy",
+      "book": "OpenStax University Physics, Volume 1",
+      "sections": [
+        "7.1 Work",
+        "7.2 Kinetic Energy and the Work-Energy Theorem",
+        "8.1 Potential Energy of a System"
+      ],
+      "sources": [
+        "https://openstax.org/books/university-physics-volume-1/pages/7-1-work",
+        "https://openstax.org/books/university-physics-volume-1/pages/7-2-kinetic-energy",
+        "https://openstax.org/books/university-physics-volume-1/pages/8-1-potential-energy-of-a-system"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). Work describes energy transferred by a force acting through a displacement. For a constant force, W = F d cos(theta), where theta is the angle between force and displacement; work is measured in joules. Positive work by a force has a component along displacement, negative work has a component opposite displacement, and a force perpendicular to displacement does zero work. The net work by all forces on an object equals its change in kinetic energy: W_net = K_final - K_initial, with K = (1/2)mv^2. Thus zero net work means no change in speed, though direction can change. A spring obeys F_s = -kx; its stored potential energy is U_s = (1/2)kx^2. The spring's force can do negative work while spring potential energy increases. Mechanical energy K+U remains constant when only conservative forces do work. These notes do not give a universal classification of friction in every physical situation.",
+      "mode": "teaching",
+      "student_turn": "A 2 kg cart speeds up from 3 m/s to 5 m/s. I got 16 J by calculating 2 × (5−3). What is the net work, and what did I mix up?"
+    },
+    {
+      "case_id": "C2-standard",
+      "context_id": "C2",
+      "subject": "Cell biology: membrane transport",
+      "book": "OpenStax Biology 2e",
+      "sections": [
+        "5.2 Passive Transport",
+        "5.3 Active Transport"
+      ],
+      "sources": [
+        "https://openstax.org/books/biology-2e/pages/5-2-passive-transport",
+        "https://openstax.org/books/biology-2e/pages/5-3-active-transport"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). The plasma membrane is selectively permeable. Passive transport needs no cellular energy input and moves substances down their concentration gradient, from higher concentration toward lower concentration. Diffusion is movement of particles down a concentration gradient. Facilitated diffusion uses a membrane channel or carrier but still does not use ATP to move down the gradient. Osmosis is the net movement of water through a selectively permeable membrane; water tends to move from the side with more free water (lower solute concentration) toward the side with less free water (higher solute concentration). Active transport requires energy, commonly ATP, and can move substances against a concentration gradient. In a hypertonic surrounding solution (higher nonpenetrating-solute concentration outside), water leaves an animal cell and it shrinks. In a hypotonic solution, water enters and the cell swells; in an isotonic solution there is no net water movement. The notes do not provide measured transport rates for particular channels.",
+      "mode": "standard",
+      "student_turn": "A red blood cell is placed in a solution with more nonpenetrating solute outside than inside. Which way does water move, and what happens to the cell?"
+    },
+    {
+      "case_id": "C2-teaching",
+      "context_id": "C2",
+      "subject": "Cell biology: membrane transport",
+      "book": "OpenStax Biology 2e",
+      "sections": [
+        "5.2 Passive Transport",
+        "5.3 Active Transport"
+      ],
+      "sources": [
+        "https://openstax.org/books/biology-2e/pages/5-2-passive-transport",
+        "https://openstax.org/books/biology-2e/pages/5-3-active-transport"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). The plasma membrane is selectively permeable. Passive transport needs no cellular energy input and moves substances down their concentration gradient, from higher concentration toward lower concentration. Diffusion is movement of particles down a concentration gradient. Facilitated diffusion uses a membrane channel or carrier but still does not use ATP to move down the gradient. Osmosis is the net movement of water through a selectively permeable membrane; water tends to move from the side with more free water (lower solute concentration) toward the side with less free water (higher solute concentration). Active transport requires energy, commonly ATP, and can move substances against a concentration gradient. In a hypertonic surrounding solution (higher nonpenetrating-solute concentration outside), water leaves an animal cell and it shrinks. In a hypotonic solution, water enters and the cell swells; in an isotonic solution there is no net water movement. The notes do not provide measured transport rates for particular channels.",
+      "mode": "teaching",
+      "student_turn": "A red blood cell is placed in a solution with more nonpenetrating solute outside than inside. Which way does water move, and what happens to the cell?"
+    },
+    {
+      "case_id": "C3-standard",
+      "context_id": "C3",
+      "subject": "Microeconomics: supply, demand, and equilibrium",
+      "book": "OpenStax Principles of Economics 3e",
+      "sections": [
+        "3.1 Demand, Supply, and Equilibrium",
+        "3.2 Shifts in Demand and Supply",
+        "3.3 Changes in Equilibrium Price and Quantity"
+      ],
+      "sources": [
+        "https://openstax.org/books/principles-economics-3e/pages/3-1-demand-supply-and-equilibrium-in-markets-for-goods-and-services",
+        "https://openstax.org/books/principles-economics-3e/pages/3-2-shifts-in-demand-and-supply-for-goods-and-services",
+        "https://openstax.org/books/principles-economics-3e/pages/3-3-changes-in-equilibrium-price-and-quantity-the-four-step-process"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). The law of demand says that, other things equal, a higher own-price corresponds to a lower quantity demanded; the demand curve slopes downward. The law of supply says a higher own-price corresponds to a higher quantity supplied; the supply curve slopes upward. A change in the good's own price causes movement along its curve, not a shift of the curve. Demand can shift when tastes, population, income, prices of substitutes or complements, or expectations change. Supply can shift when input prices, natural conditions, technology, taxes, regulations, or subsidies change. Market equilibrium is where quantity demanded equals quantity supplied. A price below equilibrium creates a shortage (excess demand); a price above equilibrium creates a surplus (excess supply). To analyze a shock: identify the initial equilibrium, decide whether the shock affects demand or supply, determine the direction of the curve shift, then compare the new equilibrium price and quantity. If demand and supply shift simultaneously in opposing ways, the final effect on one variable may be ambiguous without more information.",
+      "mode": "standard",
+      "student_turn": "Suppose supply increases while demand decreases in the same market. What can we conclude about equilibrium price and quantity, and what remains uncertain?"
+    },
+    {
+      "case_id": "C3-teaching",
+      "context_id": "C3",
+      "subject": "Microeconomics: supply, demand, and equilibrium",
+      "book": "OpenStax Principles of Economics 3e",
+      "sections": [
+        "3.1 Demand, Supply, and Equilibrium",
+        "3.2 Shifts in Demand and Supply",
+        "3.3 Changes in Equilibrium Price and Quantity"
+      ],
+      "sources": [
+        "https://openstax.org/books/principles-economics-3e/pages/3-1-demand-supply-and-equilibrium-in-markets-for-goods-and-services",
+        "https://openstax.org/books/principles-economics-3e/pages/3-2-shifts-in-demand-and-supply-for-goods-and-services",
+        "https://openstax.org/books/principles-economics-3e/pages/3-3-changes-in-equilibrium-price-and-quantity-the-four-step-process"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). The law of demand says that, other things equal, a higher own-price corresponds to a lower quantity demanded; the demand curve slopes downward. The law of supply says a higher own-price corresponds to a higher quantity supplied; the supply curve slopes upward. A change in the good's own price causes movement along its curve, not a shift of the curve. Demand can shift when tastes, population, income, prices of substitutes or complements, or expectations change. Supply can shift when input prices, natural conditions, technology, taxes, regulations, or subsidies change. Market equilibrium is where quantity demanded equals quantity supplied. A price below equilibrium creates a shortage (excess demand); a price above equilibrium creates a surplus (excess supply). To analyze a shock: identify the initial equilibrium, decide whether the shock affects demand or supply, determine the direction of the curve shift, then compare the new equilibrium price and quantity. If demand and supply shift simultaneously in opposing ways, the final effect on one variable may be ambiguous without more information.",
+      "mode": "teaching",
+      "student_turn": "Suppose supply increases while demand decreases in the same market. What can we conclude about equilibrium price and quantity, and what remains uncertain?"
+    },
+    {
+      "case_id": "C4-standard",
+      "context_id": "C4",
+      "subject": "Psychology: memory and interference",
+      "book": "OpenStax Psychology 2e",
+      "sections": [
+        "8.1 How Memory Functions",
+        "8.3 Problems with Memory"
+      ],
+      "sources": [
+        "https://openstax.org/books/psychology-2e/pages/8-1-how-memory-functions",
+        "https://openstax.org/books/psychology-2e/pages/8-3-problems-with-memory"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). Memory involves encoding (getting information into the system), storage (maintaining it over time), and retrieval (accessing stored information). Failure to recall does not always mean that information was never stored. Interference is one reason stored information can become difficult to access. Proactive interference occurs when older learning makes it harder to recall newer learning—for example, repeatedly giving an old phone number after changing to a new one. Retroactive interference occurs when newer learning makes it harder to recall older learning—for example, learning a new address and then struggling to remember the previous address. The direction of interference is named by which learning disrupts the other: old disrupts new = proactive; new disrupts old = retroactive. Retrieval cues can help access a memory. These notes do not state a fixed number of days that a memory lasts.",
+      "mode": "standard",
+      "student_turn": "A student learned a new locker combination and now struggles to recall the old one. Is this proactive or retroactive interference? Explain the direction."
+    },
+    {
+      "case_id": "C4-teaching",
+      "context_id": "C4",
+      "subject": "Psychology: memory and interference",
+      "book": "OpenStax Psychology 2e",
+      "sections": [
+        "8.1 How Memory Functions",
+        "8.3 Problems with Memory"
+      ],
+      "sources": [
+        "https://openstax.org/books/psychology-2e/pages/8-1-how-memory-functions",
+        "https://openstax.org/books/psychology-2e/pages/8-3-problems-with-memory"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). Memory involves encoding (getting information into the system), storage (maintaining it over time), and retrieval (accessing stored information). Failure to recall does not always mean that information was never stored. Interference is one reason stored information can become difficult to access. Proactive interference occurs when older learning makes it harder to recall newer learning—for example, repeatedly giving an old phone number after changing to a new one. Retroactive interference occurs when newer learning makes it harder to recall older learning—for example, learning a new address and then struggling to remember the previous address. The direction of interference is named by which learning disrupts the other: old disrupts new = proactive; new disrupts old = retroactive. Retrieval cues can help access a memory. These notes do not state a fixed number of days that a memory lasts.",
+      "mode": "teaching",
+      "student_turn": "A student learned a new locker combination and now struggles to recall the old one. Is this proactive or retroactive interference? Explain the direction."
+    },
+    {
+      "case_id": "C5-standard",
+      "context_id": "C5",
+      "subject": "Calculus: derivatives and the chain rule",
+      "book": "OpenStax Calculus Volume 1",
+      "sections": [
+        "3.1 Defining the Derivative",
+        "3.3 Differentiation Rules",
+        "3.6 The Chain Rule"
+      ],
+      "sources": [
+        "https://openstax.org/books/calculus-volume-1/pages/3-1-defining-the-derivative",
+        "https://openstax.org/books/calculus-volume-1/pages/3-3-differentiation-rules",
+        "https://openstax.org/books/calculus-volume-1/pages/3-6-the-chain-rule"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). The derivative at a point is the instantaneous rate of change and the slope of the tangent line there. It can be defined as f'(a) = lim(h→0)[f(a+h)-f(a)]/h when the limit exists. For a power, d(x^n)/dx = n x^(n-1); the derivative of a constant is zero. For a composite function h(x)=f(g(x)), the chain rule is h'(x)=f'(g(x))g'(x): differentiate the outer function evaluated at the inner function, then multiply by the derivative of the inner function. Example: for h(x)=sin(x^3), the derivative is cos(x^3)·3x^2. The order matters; the inner derivative is a factor, not a replacement for the outer function. These notes do not discuss derivatives of absolute-value functions at their corner points.",
+      "mode": "standard",
+      "student_turn": "I wrote 3x² sin(x²) as the derivative of sin(x³). Point out both mistakes and give the correct derivative."
+    },
+    {
+      "case_id": "C5-teaching",
+      "context_id": "C5",
+      "subject": "Calculus: derivatives and the chain rule",
+      "book": "OpenStax Calculus Volume 1",
+      "sections": [
+        "3.1 Defining the Derivative",
+        "3.3 Differentiation Rules",
+        "3.6 The Chain Rule"
+      ],
+      "sources": [
+        "https://openstax.org/books/calculus-volume-1/pages/3-1-defining-the-derivative",
+        "https://openstax.org/books/calculus-volume-1/pages/3-3-differentiation-rules",
+        "https://openstax.org/books/calculus-volume-1/pages/3-6-the-chain-rule"
+      ],
+      "context": "Study notes (paraphrased from the cited OpenStax sections). The derivative at a point is the instantaneous rate of change and the slope of the tangent line there. It can be defined as f'(a) = lim(h→0)[f(a+h)-f(a)]/h when the limit exists. For a power, d(x^n)/dx = n x^(n-1); the derivative of a constant is zero. For a composite function h(x)=f(g(x)), the chain rule is h'(x)=f'(g(x))g'(x): differentiate the outer function evaluated at the inner function, then multiply by the derivative of the inner function. Example: for h(x)=sin(x^3), the derivative is cos(x^3)·3x^2. The order matters; the inner derivative is a factor, not a replacement for the outer function. These notes do not discuss derivatives of absolute-value functions at their corner points.",
+      "mode": "teaching",
+      "student_turn": "I wrote 3x² sin(x²) as the derivative of sin(x³). Point out both mistakes and give the correct derivative."
+    }
+  ]
+}

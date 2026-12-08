@@ -1,0 +1,50 @@
+{
+  "benchmark": "OpenStax University Physics Volume 1 exact-chunk retrieval v1",
+  "model": "embeddinggemma-2 via Sarvam Token Factory",
+  "device": "Sarvam hosted API",
+  "corpus_chunks": 2470,
+  "cases": 122,
+  "answerable_cases": 102,
+  "unanswerable_cases": 20,
+  "query_prefix": "task: search result | query: ",
+  "document_prefix": "title: none | text: ",
+  "metrics_answerable_only": {
+    "exact_chunk_hit_at_1": 0.5,
+    "qrel_recall_at_1": 0.41160130718954246,
+    "exact_chunk_hit_at_5": 0.8235294117647058,
+    "qrel_recall_at_5": 0.7245831238478297,
+    "exact_chunk_hit_at_10": 0.9117647058823529,
+    "qrel_recall_at_10": 0.8015439081615552,
+    "mrr_at_10": 0.6429154995331466
+  },
+  "unanswerable_diagnostics": {
+    "top1_cosine_mean": 0.6515947610139847,
+    "top1_cosine_median": 0.6479932069778442,
+    "top1_cosine_p95": 0.6934420347213746
+  },
+  "latency_ms": {
+    "count": 122,
+    "min": 350.41633399999995,
+    "max": 976.7274580000062,
+    "mean": 649.0651411147546,
+    "median": 651.318999999999,
+    "p95": 725.9187225999956,
+    "request_only_min": 98.88716700000089,
+    "request_only_max": 440.64070800000366,
+    "request_only_mean": 138.91920053278687,
+    "request_only_median": 123.35362499999935
+  },
+  "latency_definition": "Recorded elapsed_ms is the per-query scheduled-loop wall time and includes client-side waiting to maintain the configured 0.65-second minimum interval between request starts, plus the HTTP request and any retry/backoff. request_only_ms is the HTTP attempt duration and excludes client pacing and retry/backoff. API request duration includes internet/network and Sarvam service time; it excludes application retrieval, database, and LLM response generation.",
+  "rate_pacing": {
+    "min_start_interval_seconds": 0.65,
+    "nominal_requests_per_minute": 92.31,
+    "http_attempts_total": 122
+  },
+  "usage": {
+    "prompt_tokens": 3082,
+    "price_inr_per_million_input_tokens": 2,
+    "estimated_cost_inr_ex_gst": 0.006164
+  },
+  "wall_time_seconds": 79.359,
+  "created_at_utc": "2026-12-08T08:53:12.862393+00:00"
+}

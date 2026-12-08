@@ -1,0 +1,573 @@
+{
+  "definition": "TTFT is from request start to first non-empty visible answer text; full response is from request start to stream completion. Values are milliseconds, n=10 per condition and n=5 per mode per condition.",
+  "conditions": {
+    "deepseek|high": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 1863.14,
+        "median_ms": 1471.72,
+        "min_ms": 681.61,
+        "max_ms": 4053.77
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 2480.81,
+        "median_ms": 2001.98,
+        "min_ms": 955.59,
+        "max_ms": 4921.94
+      },
+      "mean_reasoning_tokens": {
+        "n": 10,
+        "mean_ms": 287.0,
+        "median_ms": 191.0,
+        "min_ms": 66.0,
+        "max_ms": 715.0
+      }
+    },
+    "deepseek|low": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 1243.86,
+        "median_ms": 976.97,
+        "min_ms": 587.43,
+        "max_ms": 2623.92
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 2007.51,
+        "median_ms": 1647.88,
+        "min_ms": 883.3,
+        "max_ms": 3782.68
+      },
+      "mean_reasoning_tokens": {
+        "n": 10,
+        "mean_ms": 186.4,
+        "median_ms": 154.5,
+        "min_ms": 55.0,
+        "max_ms": 477.0
+      }
+    },
+    "deepseek|medium": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 1764.1,
+        "median_ms": 1397.08,
+        "min_ms": 526.61,
+        "max_ms": 4197.31
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 2408.07,
+        "median_ms": 1997.06,
+        "min_ms": 866.34,
+        "max_ms": 5441.67
+      },
+      "mean_reasoning_tokens": {
+        "n": 10,
+        "mean_ms": 259.7,
+        "median_ms": 172.0,
+        "min_ms": 52.0,
+        "max_ms": 856.0
+      }
+    },
+    "deepseek|none": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 385.63,
+        "median_ms": 384.78,
+        "min_ms": 326.97,
+        "max_ms": 471.88
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 1543.85,
+        "median_ms": 1534.38,
+        "min_ms": 868.08,
+        "max_ms": 2100.26
+      },
+      "mean_reasoning_tokens": {
+        "n": 10,
+        "mean_ms": 0.0,
+        "median_ms": 0.0,
+        "min_ms": 0.0,
+        "max_ms": 0.0
+      }
+    },
+    "gemini|high": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 4513.95,
+        "median_ms": 3751.93,
+        "min_ms": 2059.52,
+        "max_ms": 10183.25
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 5165.07,
+        "median_ms": 4159.78,
+        "min_ms": 2288.37,
+        "max_ms": 11138.24
+      },
+      "mean_reasoning_tokens": {
+        "n": 10,
+        "mean_ms": 870.4,
+        "median_ms": 733.0,
+        "min_ms": 408.0,
+        "max_ms": 1888.0
+      }
+    },
+    "gemini|low": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 5359.55,
+        "median_ms": 5302.52,
+        "min_ms": 2156.65,
+        "max_ms": 8168.17
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 6088.77,
+        "median_ms": 6070.37,
+        "min_ms": 2371.71,
+        "max_ms": 8977.97
+      },
+      "mean_reasoning_tokens": {
+        "n": 9,
+        "mean_ms": 487.0,
+        "median_ms": 424.0,
+        "min_ms": 201.0,
+        "max_ms": 891.0
+      }
+    },
+    "gemini|medium": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 5478.02,
+        "median_ms": 5067.84,
+        "min_ms": 2696.39,
+        "max_ms": 7768.93
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 6200.9,
+        "median_ms": 5766.87,
+        "min_ms": 2990.91,
+        "max_ms": 8739.33
+      },
+      "mean_reasoning_tokens": {
+        "n": 10,
+        "mean_ms": 743.1,
+        "median_ms": 612.0,
+        "min_ms": 259.0,
+        "max_ms": 1828.0
+      }
+    },
+    "gemini|minimal": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 2073.42,
+        "median_ms": 995.08,
+        "min_ms": 670.21,
+        "max_ms": 6236.82
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 8064.01,
+        "median_ms": 3327.28,
+        "min_ms": 1423.51,
+        "max_ms": 31780.11
+      },
+      "mean_reasoning_tokens": {
+        "n": 0
+      }
+    },
+    "glm|high": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 618.63,
+        "median_ms": 615.85,
+        "min_ms": 482.26,
+        "max_ms": 861.38
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 1645.49,
+        "median_ms": 1699.55,
+        "min_ms": 959.08,
+        "max_ms": 2264.29
+      },
+      "mean_reasoning_tokens": {
+        "n": 10,
+        "mean_ms": 42.4,
+        "median_ms": 20.5,
+        "min_ms": 0.0,
+        "max_ms": 145.0
+      }
+    },
+    "glm|low": {
+      "ttft_visible": {
+        "n": 10,
+        "mean_ms": 561.67,
+        "median_ms": 587.01,
+        "min_ms": 383.96,
+        "max_ms": 687.34
+      },
+      "full_response": {
+        "n": 10,
+        "mean_ms": 1344.21,
+        "median_ms": 1321.82,
+        "min_ms": 713.41,
+        "max_ms": 2322.74
+      },
+      "mean_reasoning_tokens": {
+        "n": 10,
+        "mean_ms": 6.3,
+        "median_ms": 0.0,
+        "min_ms": 0.0,
+        "max_ms": 63.0
+      }
+    }
+  },
+  "modes": {
+    "deepseek|high|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 1382.13,
+        "median_ms": 928.04,
+        "min_ms": 681.61,
+        "max_ms": 2930.45
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1925.67,
+        "median_ms": 1540.6,
+        "min_ms": 955.59,
+        "max_ms": 3718.25
+      },
+      "n": 5
+    },
+    "deepseek|high|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 2344.15,
+        "median_ms": 1920.37,
+        "min_ms": 1062.97,
+        "max_ms": 4053.77
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 3035.95,
+        "median_ms": 2681.63,
+        "min_ms": 1596.69,
+        "max_ms": 4921.94
+      },
+      "n": 5
+    },
+    "deepseek|low|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 977.08,
+        "median_ms": 951.98,
+        "min_ms": 587.43,
+        "max_ms": 1452.24
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1537.22,
+        "median_ms": 1641.77,
+        "min_ms": 883.3,
+        "max_ms": 2325.12
+      },
+      "n": 5
+    },
+    "deepseek|low|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 1510.63,
+        "median_ms": 1115.01,
+        "min_ms": 702.95,
+        "max_ms": 2623.92
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 2477.79,
+        "median_ms": 2140.23,
+        "min_ms": 1295.2,
+        "max_ms": 3782.68
+      },
+      "n": 5
+    },
+    "deepseek|medium|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 1227.25,
+        "median_ms": 1340.02,
+        "min_ms": 526.61,
+        "max_ms": 1557.2
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1710.04,
+        "median_ms": 1960.28,
+        "min_ms": 866.34,
+        "max_ms": 2232.83
+      },
+      "n": 5
+    },
+    "deepseek|medium|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 2300.96,
+        "median_ms": 1454.13,
+        "min_ms": 817.05,
+        "max_ms": 4197.31
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 3106.1,
+        "median_ms": 2191.6,
+        "min_ms": 1231.46,
+        "max_ms": 5441.67
+      },
+      "n": 5
+    },
+    "deepseek|none|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 372.48,
+        "median_ms": 354.4,
+        "min_ms": 326.97,
+        "max_ms": 471.88
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1263.51,
+        "median_ms": 1433.46,
+        "min_ms": 868.08,
+        "max_ms": 1621.12
+      },
+      "n": 5
+    },
+    "deepseek|none|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 398.77,
+        "median_ms": 410.95,
+        "min_ms": 346.3,
+        "max_ms": 424.78
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1824.19,
+        "median_ms": 1838.0,
+        "min_ms": 1373.93,
+        "max_ms": 2100.26
+      },
+      "n": 5
+    },
+    "gemini|high|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 3327.32,
+        "median_ms": 2906.19,
+        "min_ms": 2059.52,
+        "max_ms": 4678.56
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 3867.59,
+        "median_ms": 3272.07,
+        "min_ms": 2288.37,
+        "max_ms": 6004.23
+      },
+      "n": 5
+    },
+    "gemini|high|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 5700.58,
+        "median_ms": 5416.54,
+        "min_ms": 2561.59,
+        "max_ms": 10183.25
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 6462.54,
+        "median_ms": 6239.17,
+        "min_ms": 3094.99,
+        "max_ms": 11138.24
+      },
+      "n": 5
+    },
+    "gemini|low|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 4792.51,
+        "median_ms": 4252.54,
+        "min_ms": 2156.65,
+        "max_ms": 7300.99
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 5453.09,
+        "median_ms": 4443.22,
+        "min_ms": 2371.71,
+        "max_ms": 8652.34
+      },
+      "n": 5
+    },
+    "gemini|low|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 5926.6,
+        "median_ms": 6685.53,
+        "min_ms": 3696.02,
+        "max_ms": 8168.17
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 6724.44,
+        "median_ms": 7108.12,
+        "min_ms": 4467.2,
+        "max_ms": 8977.97
+      },
+      "n": 5
+    },
+    "gemini|medium|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 5471.13,
+        "median_ms": 5475.19,
+        "min_ms": 2696.39,
+        "max_ms": 7768.93
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 5875.32,
+        "median_ms": 5673.74,
+        "min_ms": 2990.91,
+        "max_ms": 8577.76
+      },
+      "n": 5
+    },
+    "gemini|medium|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 5484.91,
+        "median_ms": 4494.75,
+        "min_ms": 3736.27,
+        "max_ms": 7530.67
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 6526.49,
+        "median_ms": 5860.0,
+        "min_ms": 4371.52,
+        "max_ms": 8739.33
+      },
+      "n": 5
+    },
+    "gemini|minimal|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 1683.36,
+        "median_ms": 1037.82,
+        "min_ms": 909.48,
+        "max_ms": 4116.31
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 8489.24,
+        "median_ms": 2605.65,
+        "min_ms": 1423.51,
+        "max_ms": 31780.11
+      },
+      "n": 5
+    },
+    "gemini|minimal|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 2463.47,
+        "median_ms": 952.33,
+        "min_ms": 670.21,
+        "max_ms": 6236.82
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 7638.78,
+        "median_ms": 4048.91,
+        "min_ms": 1797.71,
+        "max_ms": 22981.34
+      },
+      "n": 5
+    },
+    "glm|high|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 590.39,
+        "median_ms": 520.17,
+        "min_ms": 482.26,
+        "max_ms": 861.38
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1483.84,
+        "median_ms": 1366.05,
+        "min_ms": 959.08,
+        "max_ms": 2264.29
+      },
+      "n": 5
+    },
+    "glm|high|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 646.88,
+        "median_ms": 635.16,
+        "min_ms": 496.62,
+        "max_ms": 816.39
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1807.13,
+        "median_ms": 1828.63,
+        "min_ms": 1582.19,
+        "max_ms": 2018.82
+      },
+      "n": 5
+    },
+    "glm|low|standard": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 536.87,
+        "median_ms": 555.25,
+        "min_ms": 383.96,
+        "max_ms": 641.97
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1107.94,
+        "median_ms": 1060.92,
+        "min_ms": 713.41,
+        "max_ms": 1721.07
+      },
+      "n": 5
+    },
+    "glm|low|teaching": {
+      "ttft_visible": {
+        "n": 5,
+        "mean_ms": 586.47,
+        "median_ms": 647.75,
+        "min_ms": 459.26,
+        "max_ms": 687.34
+      },
+      "full_response": {
+        "n": 5,
+        "mean_ms": 1580.48,
+        "median_ms": 1593.35,
+        "min_ms": 845.7,
+        "max_ms": 2322.74
+      },
+      "n": 5
+    }
+  }
+}

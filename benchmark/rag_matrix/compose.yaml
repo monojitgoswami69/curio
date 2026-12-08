@@ -3,7 +3,7 @@ name: curio-rag-matrix-20261205
 x-embed-common: &embed-common
   image: curio-rag-matrix-embedding:20261205
   build:
-    context: ../../embedding-service
+    context: ../legacy_embedding_service
     dockerfile: Dockerfile
   restart: "no"
   cpus: 2.0

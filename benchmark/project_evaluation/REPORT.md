@@ -1,5 +1,7 @@
 # Curio — Phase II Empirical Validation and Benchmark Report
 
+> Historical benchmark report. Its standalone embedding implementation is archived under [`legacy_embedding_service/`](../legacy_embedding_service/); current deployments use `optimized-worker/`.
+
 **Measured run:** 2026-12-03 16:11:27 UTC
 **Source revision:** `573991dd3d087e2653f4674aad4cf42c38e9f169`
 **Scope:** reproducible local embedding and partial document-ingestion measurements, selected existing checks, and retrieval-evaluation dataset preparation. This report does not repeat the general architecture audit.
@@ -44,7 +46,7 @@ The scripts are the reproducible procedure, not production application changes. 
 
 ## 3. Environment
 
-Captured by the runner at the time of testing in [`results/environment.json`](results/environment.json).
+Captured by the runner at the time of testing in [`results/environment.json`](../results/environment.json).
 
 | Item | Observed value |
 |---|---|
@@ -60,11 +62,11 @@ Captured by the runner at the time of testing in [`results/environment.json`](re
 | PostgreSQL / Docker | No local PostgreSQL executables or listener; Docker CLI 29.7.2 present but daemon unavailable |
 | Git revision | `573991dd3d087e2653f4674aad4cf42c38e9f169` |
 
-The process RSS method was `ps` on macOS (the runner uses `psutil` if installed, otherwise `ps`). Network access was not used for model fetching or AI inference. Availability probes are recorded in [`results/service_probes.json`](results/service_probes.json).
+The process RSS method was `ps` on macOS (the runner uses `psutil` if installed, otherwise `ps`). Network access was not used for model fetching or AI inference. Availability probes are recorded in [`results/service_probes.json`](../results/service_probes.json).
 
 ## 4. Existing checks
 
-Full recorded results and reasons are in [`results/checks.json`](results/checks.json).
+Full recorded results and reasons are in [`results/checks.json`](../results/checks.json).
 
 | Check | Command | Result | Count / duration | Qualification |
 |---|---|---|---|---|
@@ -127,9 +129,9 @@ All three cases used 800-character chunk size and 100-character overlap. The dat
 
 ### Dataset preparation
 
-[`datasets/retrieval_eval.json`](datasets/retrieval_eval.json) contains 24 questions and 28 binary relevant-passage labels over two checked-in Operating Systems PDFs. It uses the repository worker's paragraph-aware chunker, 800-character chunks and 100-character overlap. Relevant passages were identified by inspecting source passages, not by using any retrieval method as its own ground truth. The labels are internal, preliminary annotations and have not been faculty-reviewed or independently validated.
+[`datasets/retrieval_eval.json`](../datasets/retrieval_eval.json) contains 24 questions and 28 binary relevant-passage labels over two checked-in Operating Systems PDFs. It uses the repository worker's paragraph-aware chunker, 800-character chunks and 100-character overlap. Relevant passages were identified by inspecting source passages, not by using any retrieval method as its own ground truth. The labels are internal, preliminary annotations and have not been faculty-reviewed or independently validated.
 
-[`results/retrieval_corpus_manifest.json`](results/retrieval_corpus_manifest.json) records source file size/hash, page count, chunk count, chunk page ranges and content hashes. It deliberately omits passage text. The qrel sources produce 62 chunks in total (34 and 28). The preparation script re-extracts/chunks source PDFs and validates each qrel's chunk index, making changes to source material detectable through hashes.
+[`results/retrieval_corpus_manifest.json`](../results/retrieval_corpus_manifest.json) records source file size/hash, page count, chunk count, chunk page ranges and content hashes. It deliberately omits passage text. The qrel sources produce 62 chunks in total (34 and 28). The preparation script re-extracts/chunks source PDFs and validates each qrel's chunk index, making changes to source material detectable through hashes.
 
 ### Requested comparison: not executed
 
@@ -167,14 +169,14 @@ No generation or citation request was attempted. There was no running safe appli
 
 ## 11. Result artifact index
 
-- [`results/environment.json`](results/environment.json): system, runtime, package versions, commit and offline/network mode.
-- [`results/local_benchmarks.json`](results/local_benchmarks.json): per-sample embedding observations, batch observations, ingestion measurements and explicit null/blocked statuses.
-- [`results/checks.json`](results/checks.json): check commands, outcomes, counts, durations and limitations.
-- [`results/service_probes.json`](results/service_probes.json): service/database/Docker availability and the safety decision.
-- [`datasets/retrieval_eval.json`](datasets/retrieval_eval.json): preliminary query set and relevance labels; no copied passage text.
-- [`results/retrieval_corpus_manifest.json`](results/retrieval_corpus_manifest.json): source/chunk checksums and metadata without passage text.
-- [`run_local_benchmarks.py`](run_local_benchmarks.py): local embedding and partial ingestion benchmark runner.
-- [`prepare_retrieval_eval.py`](prepare_retrieval_eval.py): corpus/qrel validation and privacy-conscious manifest generator.
+- [`results/environment.json`](../results/environment.json): system, runtime, package versions, commit and offline/network mode.
+- [`results/local_benchmarks.json`](../results/local_benchmarks.json): per-sample embedding observations, batch observations, ingestion measurements and explicit null/blocked statuses.
+- [`results/checks.json`](../results/checks.json): check commands, outcomes, counts, durations and limitations.
+- [`results/service_probes.json`](../results/service_probes.json): service/database/Docker availability and the safety decision.
+- [`datasets/retrieval_eval.json`](../datasets/retrieval_eval.json): preliminary query set and relevance labels; no copied passage text.
+- [`results/retrieval_corpus_manifest.json`](../results/retrieval_corpus_manifest.json): source/chunk checksums and metadata without passage text.
+- [`run_local_benchmarks.py`](../run_local_benchmarks.py): local embedding and partial ingestion benchmark runner.
+- [`prepare_retrieval_eval.py`](../prepare_retrieval_eval.py): corpus/qrel validation and privacy-conscious manifest generator.
 
 ## 12. Concise findings for an academic report
 
@@ -182,26 +184,26 @@ The measured local multilingual E5 Small service produced warm unique query embe
 
 | Metric | Measured result | Sample size | Test conditions | Evidence file | Limitations |
 |---|---|---:|---|---|---|
-| E5 model load | 0.649 s | 1 | Fresh process; weights already in local cache; offline; Apple M5 / MPS | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Not a cold download; one startup |
-| Service start to ready | 777.94 ms | 1 | Includes model initialization, warm-up and readiness | [`results/local_benchmarks.json`](results/local_benchmarks.json) | One service start; environment-specific |
-| Warm unique query model encoding | p50 6.48 ms; p95 10.66 ms; mean 7.473 ms; min 6.10 ms; max 29.60 ms | 50 | Distinct query texts, warm model, cache misses | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Sequential loopback service; no concurrent load |
-| Warm unique query HTTP latency | p50 6.9721 ms; p95 11.3745 ms; mean 7.9901 ms; min 6.5461 ms; max 30.7341 ms | 50 | Loopback JSON HTTP; unique cache misses | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Includes client/transport overhead; local only |
-| Cache-hit HTTP latency | p50 0.4037 ms; p95 0.4426 ms; mean 0.4084 ms; min 0.3704 ms; max 0.4583 ms | 50 | One query primed, then repeated hit; distinct from miss sample | [`results/local_benchmarks.json`](results/local_benchmarks.json) | One key; sequential and process-local cache |
-| Approximate HTTP overhead for uncached query | p50 0.4776 ms; p95 0.7145 ms; mean 0.5171 ms; min 0.4255 ms; max 1.1341 ms | 50 | Derived as HTTP wall minus service-reported model encoding | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Derived estimate, not independently instrumented |
-| Batch throughput, size 1 | 89.946 texts/s; latency p50/p95 7.5418/20.5813 ms | 5 requests | Sequential HTTP batch endpoint; MPS; loopback | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Small sample; p95 equals max |
-| Batch throughput, size 8 | 428.945 texts/s; latency p50/p95 11.0952/41.6417 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Small sample; p95 equals max |
-| Batch throughput, size 16 | 842.455 texts/s; latency p50/p95 15.0397/34.9132 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Small sample; p95 equals max |
-| Batch throughput, size 32 | 1,209.831 texts/s; latency p50/p95 23.0615/40.5671 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Small sample; p95 equals max |
-| Batch throughput, size 64 | 1,434.852 texts/s; latency p50/p95 45.0186/45.1844 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Small sample; p95 equals max |
-| Batch throughput, size 128 | 1,476.604 texts/s; latency p50/p95 85.6813/92.5502 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Small sample; p95 equals max; no capacity claim |
-| RSS before / after model startup | 348.359 / 725.0 MiB (derived delta 376.641 MiB) | 1 snapshot each | Current-process RSS before service start and after model warm-up | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Not peak memory; includes runtime; not a requirement |
-| Existing text PDF ingestion: `Chapter2_OS_Structures_Notes.pdf` | 6 pages, 11,728 chars, 21 chunks; extraction 0.019167 s; chunking 0.000097 s; embedding 0.152991 s; partial E2E 0.172256 s | 1 pass | Worker pipeline; 800/100 chunk/overlap; no OCR or DB | [`results/local_benchmarks.json`](results/local_benchmarks.json) | One document/pass; excludes indexing/storage |
-| Existing text PDF ingestion: `1. OOPS.pdf` | 6 pages, 12,104 chars, 34 chunks; extraction 0.016554 s; chunking 0.000089 s; embedding 0.198096 s; partial E2E 0.214739 s | 1 pass | Worker pipeline; 800/100 chunk/overlap; no OCR or DB | [`results/local_benchmarks.json`](results/local_benchmarks.json) | One document/pass; excludes indexing/storage |
-| Synthetic image-only PDF ingestion | 1 page, 288 OCR chars, 1 chunk; OCR 0.225674 s; extraction 0.243110 s; chunking 0.000037 s; embedding 0.027729 s; partial E2E 0.270877 s | 1 page / 1 pass | Generated 10,563,522-byte fixture; Tesseract `eng`; no DB | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Synthetic, one page; no OCR quality validation |
-| TypeScript check | Passed, 0 diagnostics; 1.02 s | 1 command | `npm run lint` (`tsc --noEmit`) | [`results/checks.json`](results/checks.json) | Not a separate style lint |
-| Unit tests | 7 passed, 0 failed; 5.163 s | 7 tests | `node --import tsx --test tests/*.test.ts` | [`results/checks.json`](results/checks.json) | Live reranker assertion conditional/offline fallback |
-| Production build | Passed; 0 failures; 3.66 s; 7 warnings | 1 build | Next.js production build; local placeholder JWT secret | [`results/checks.json`](results/checks.json) | Dynamic-filesystem tracing warnings |
-| Retrieval dataset prepared | 24 questions, 28 internal qrels; 62 source chunks | 24 queries | Two checked-in Operating Systems PDFs; not faculty-reviewed | [`datasets/retrieval_eval.json`](datasets/retrieval_eval.json), [`results/retrieval_corpus_manifest.json`](results/retrieval_corpus_manifest.json) | Dataset preparation only, no retrieval scores |
-| Retrieval Recall/Precision/MRR/nDCG and latency | Not measured — blocked; unknown, not zero | 0 runs | No safe isolated PostgreSQL/pgvector instance | [`results/local_benchmarks.json`](results/local_benchmarks.json), [`results/service_probes.json`](results/service_probes.json) | Cannot assess retrieval quality without executing configurations |
-| Scope isolation outcomes | Not measured — blocked; unknown | 0 tests | Scope SQL could not run without isolated PostgreSQL | [`results/local_benchmarks.json`](results/local_benchmarks.json) | Source-level caveat is untested |
-| Citation correctness, TTFT and generation latency | Not run; unknown | 0 requests | No safe app setup or approved test credential; no external request | [`results/local_benchmarks.json`](results/local_benchmarks.json) | No generated answers or human judgments |
+| E5 model load | 0.649 s | 1 | Fresh process; weights already in local cache; offline; Apple M5 / MPS | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Not a cold download; one startup |
+| Service start to ready | 777.94 ms | 1 | Includes model initialization, warm-up and readiness | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | One service start; environment-specific |
+| Warm unique query model encoding | p50 6.48 ms; p95 10.66 ms; mean 7.473 ms; min 6.10 ms; max 29.60 ms | 50 | Distinct query texts, warm model, cache misses | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Sequential loopback service; no concurrent load |
+| Warm unique query HTTP latency | p50 6.9721 ms; p95 11.3745 ms; mean 7.9901 ms; min 6.5461 ms; max 30.7341 ms | 50 | Loopback JSON HTTP; unique cache misses | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Includes client/transport overhead; local only |
+| Cache-hit HTTP latency | p50 0.4037 ms; p95 0.4426 ms; mean 0.4084 ms; min 0.3704 ms; max 0.4583 ms | 50 | One query primed, then repeated hit; distinct from miss sample | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | One key; sequential and process-local cache |
+| Approximate HTTP overhead for uncached query | p50 0.4776 ms; p95 0.7145 ms; mean 0.5171 ms; min 0.4255 ms; max 1.1341 ms | 50 | Derived as HTTP wall minus service-reported model encoding | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Derived estimate, not independently instrumented |
+| Batch throughput, size 1 | 89.946 texts/s; latency p50/p95 7.5418/20.5813 ms | 5 requests | Sequential HTTP batch endpoint; MPS; loopback | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Small sample; p95 equals max |
+| Batch throughput, size 8 | 428.945 texts/s; latency p50/p95 11.0952/41.6417 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Small sample; p95 equals max |
+| Batch throughput, size 16 | 842.455 texts/s; latency p50/p95 15.0397/34.9132 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Small sample; p95 equals max |
+| Batch throughput, size 32 | 1,209.831 texts/s; latency p50/p95 23.0615/40.5671 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Small sample; p95 equals max |
+| Batch throughput, size 64 | 1,434.852 texts/s; latency p50/p95 45.0186/45.1844 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Small sample; p95 equals max |
+| Batch throughput, size 128 | 1,476.604 texts/s; latency p50/p95 85.6813/92.5502 ms | 5 requests | Same endpoint and environment | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Small sample; p95 equals max; no capacity claim |
+| RSS before / after model startup | 348.359 / 725.0 MiB (derived delta 376.641 MiB) | 1 snapshot each | Current-process RSS before service start and after model warm-up | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Not peak memory; includes runtime; not a requirement |
+| Existing text PDF ingestion: `Chapter2_OS_Structures_Notes.pdf` | 6 pages, 11,728 chars, 21 chunks; extraction 0.019167 s; chunking 0.000097 s; embedding 0.152991 s; partial E2E 0.172256 s | 1 pass | Worker pipeline; 800/100 chunk/overlap; no OCR or DB | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | One document/pass; excludes indexing/storage |
+| Existing text PDF ingestion: `1. OOPS.pdf` | 6 pages, 12,104 chars, 34 chunks; extraction 0.016554 s; chunking 0.000089 s; embedding 0.198096 s; partial E2E 0.214739 s | 1 pass | Worker pipeline; 800/100 chunk/overlap; no OCR or DB | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | One document/pass; excludes indexing/storage |
+| Synthetic image-only PDF ingestion | 1 page, 288 OCR chars, 1 chunk; OCR 0.225674 s; extraction 0.243110 s; chunking 0.000037 s; embedding 0.027729 s; partial E2E 0.270877 s | 1 page / 1 pass | Generated 10,563,522-byte fixture; Tesseract `eng`; no DB | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Synthetic, one page; no OCR quality validation |
+| TypeScript check | Passed, 0 diagnostics; 1.02 s | 1 command | `npm run lint` (`tsc --noEmit`) | [`results/checks.json`](../results/checks.json) | Not a separate style lint |
+| Unit tests | 7 passed, 0 failed; 5.163 s | 7 tests | `node --import tsx --test tests/*.test.ts` | [`results/checks.json`](../results/checks.json) | Live reranker assertion conditional/offline fallback |
+| Production build | Passed; 0 failures; 3.66 s; 7 warnings | 1 build | Next.js production build; local placeholder JWT secret | [`results/checks.json`](../results/checks.json) | Dynamic-filesystem tracing warnings |
+| Retrieval dataset prepared | 24 questions, 28 internal qrels; 62 source chunks | 24 queries | Two checked-in Operating Systems PDFs; not faculty-reviewed | [`datasets/retrieval_eval.json`](../datasets/retrieval_eval.json), [`results/retrieval_corpus_manifest.json`](../results/retrieval_corpus_manifest.json) | Dataset preparation only, no retrieval scores |
+| Retrieval Recall/Precision/MRR/nDCG and latency | Not measured — blocked; unknown, not zero | 0 runs | No safe isolated PostgreSQL/pgvector instance | [`results/local_benchmarks.json`](../results/local_benchmarks.json), [`results/service_probes.json`](../results/service_probes.json) | Cannot assess retrieval quality without executing configurations |
+| Scope isolation outcomes | Not measured — blocked; unknown | 0 tests | Scope SQL could not run without isolated PostgreSQL | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | Source-level caveat is untested |
+| Citation correctness, TTFT and generation latency | Not run; unknown | 0 requests | No safe app setup or approved test credential; no external request | [`results/local_benchmarks.json`](../results/local_benchmarks.json) | No generated answers or human judgments |

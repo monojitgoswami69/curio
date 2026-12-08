@@ -1,0 +1,55 @@
+{
+  "benchmark": "Curio Standard Chat vs Teaching Mode",
+  "models": {
+    "gemini": {
+      "provider": "Google AI Studio",
+      "model": "gemini-3.5-flash-lite",
+      "interval_s": 4.25,
+      "price_inr_per_million_input": 0.0,
+      "price_inr_per_million_output": 0.0
+    },
+    "deepseek": {
+      "provider": "Sarvam Token Factory",
+      "model": "deepseekv4.1-flash-1017",
+      "interval_s": 1.3,
+      "price_inr_per_million_input": 14.0,
+      "price_inr_per_million_output": 55.0
+    },
+    "glm": {
+      "provider": "Sarvam Token Factory",
+      "model": "glm5.3-flash",
+      "interval_s": 1.3,
+      "price_inr_per_million_input": 13.5,
+      "price_inr_per_million_output": 45.0
+    }
+  },
+  "temperature": 0.4,
+  "max_output_tokens": 4096,
+  "max_attempts_for_transient_errors": 5,
+  "reasoning_effort": "low",
+  "expected_turns_per_model": 100,
+  "worker_results": [
+    {
+      "model_key": "deepseek",
+      "model": "deepseekv4.1-flash-1017",
+      "ok": true,
+      "completed_turns": 100,
+      "failures": 0
+    },
+    {
+      "model_key": "glm",
+      "model": "glm5.3-flash",
+      "ok": true,
+      "completed_turns": 100,
+      "failures": 0
+    },
+    {
+      "model_key": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "ok": true,
+      "completed_turns": 100,
+      "failures": 0
+    }
+  ],
+  "created_at_utc": "2026-12-08T10:11:16Z"
+}

@@ -1,0 +1,770 @@
+{
+  "benchmark": "multi_book_chunking",
+  "results": [
+    {
+      "id": "calculus-volume-1",
+      "filename": "calculus-volume-1.pdf",
+      "title": "Calculus Volume 1",
+      "subject": "mathematics",
+      "source": "https://assets.openstax.org/oscms-prodcms/media/documents/CalculusVolume1-OP.pdf",
+      "book_page": "https://openstax.org/details/books/calculus-volume-1",
+      "file": {
+        "bytes": 41375116,
+        "sha256": "202c86537285adf7e5abeb64057c39ee7333ad8c8473b6dd6a9ddf3e72443286"
+      },
+      "extraction": {
+        "pages": 873,
+        "pdf_outline_entries": 95,
+        "ocr_pages_attempted": 2,
+        "wall_seconds": 1.511,
+        "stage_timings": {
+          "pdf_open_s": 0.0107,
+          "text_extraction_s": 1.4179,
+          "ocr_pages": 2
+        },
+        "text_characters": 1259575
+      },
+      "chapter_detection": {
+        "reference_source": "PDF top-level chapter bookmarks; chapter text uses stored extracted page text",
+        "production_outline_plus_fallback": {
+          "reference_boundaries": 6,
+          "predicted_boundaries": 6,
+          "exact_page_matches": 6,
+          "exact_title_matches": 6,
+          "boundary_precision": 1.0,
+          "boundary_recall": 1.0,
+          "missing_pages": [],
+          "extra_pages": [],
+          "title_mismatch_pages": []
+        },
+        "text_only_fallback": {
+          "reference_boundaries": 6,
+          "predicted_boundaries": 6,
+          "exact_page_matches": 6,
+          "exact_title_matches": 6,
+          "boundary_precision": 1.0,
+          "boundary_recall": 1.0,
+          "missing_pages": [],
+          "extra_pages": [],
+          "title_mismatch_pages": []
+        },
+        "chunk_chapter_assignment_accuracy": 1.0,
+        "chunks_crossing_chapter_page_boundary": 0
+      },
+      "chunking": {
+        "configured_token_limit": 320,
+        "configured_overlap": 48,
+        "chunks": 1708,
+        "tokens": {
+          "mean": 245.44,
+          "median": 310.0,
+          "p95": 320,
+          "max": 320,
+          "min": 8,
+          "over_limit": 0,
+          "under_64": 73
+        },
+        "same_group_overlap_tokens": {
+          "pairs": 822,
+          "mean": 43.33,
+          "median": 48.0,
+          "at_configured_overlap": 742
+        },
+        "section_boundary_behavior": {
+          "outline_sections": 45,
+          "heading_found_in_extracted_page": 45,
+          "heading_retained_in_chunk": 45,
+          "heading_body_sample_available": 44,
+          "heading_and_body_same_chunk": 42,
+          "heading_retention_rate": 1.0,
+          "heading_body_co_chunk_rate": 0.954545,
+          "heading_body_separated_across_chunks": 2,
+          "body_sample_not_found_in_chunks": 0,
+          "separated_samples": [
+            {
+              "number": "2.1",
+              "page": 132,
+              "heading_chunk_index": 271,
+              "body_chunk_index": 272,
+              "same_chunking_group": true,
+              "source_character_overlap": 187
+            },
+            {
+              "number": "4.8",
+              "page": 462,
+              "heading_chunk_index": 927,
+              "body_chunk_index": 928,
+              "same_chunking_group": true,
+              "source_character_overlap": 93
+            }
+          ],
+          "body_missing_samples": [],
+          "missed_samples": []
+        },
+        "wall_seconds": 1.073
+      },
+      "reference": {
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Functions and Graphs",
+            "page": 15
+          },
+          {
+            "number": 2,
+            "title": "Limits",
+            "page": 131
+          },
+          {
+            "number": 3,
+            "title": "Derivatives",
+            "page": 221
+          },
+          {
+            "number": 4,
+            "title": "Applications of Derivatives",
+            "page": 349
+          },
+          {
+            "number": 5,
+            "title": "Integration",
+            "page": 515
+          },
+          {
+            "number": 6,
+            "title": "Applications of Integration",
+            "page": 631
+          }
+        ],
+        "sections": 45,
+        "chapter_start_pages": [
+          15,
+          131,
+          221,
+          349,
+          515,
+          631
+        ]
+      }
+    },
+    {
+      "id": "chemistry-2e",
+      "filename": "chemistry-2e.pdf",
+      "title": "Chemistry 2e",
+      "subject": "chemistry",
+      "source": "https://assets.openstax.org/oscms-prodcms/media/documents/Chemistry2e-OP.pdf",
+      "book_page": "https://openstax.org/details/books/chemistry-2e",
+      "file": {
+        "bytes": 212710190,
+        "sha256": "e366abcf27c301993d6c0747892dd3ebd2c247081155d00d7638f64e081ece90"
+      },
+      "extraction": {
+        "pages": 1331,
+        "pdf_outline_entries": 204,
+        "ocr_pages_attempted": 3,
+        "wall_seconds": 2.781,
+        "stage_timings": {
+          "pdf_open_s": 0.0069,
+          "text_extraction_s": 2.7712,
+          "ocr_pages": 3
+        },
+        "text_characters": 2677527
+      },
+      "chapter_detection": {
+        "reference_source": "PDF top-level chapter bookmarks; chapter text uses stored extracted page text",
+        "production_outline_plus_fallback": {
+          "reference_boundaries": 21,
+          "predicted_boundaries": 21,
+          "exact_page_matches": 21,
+          "exact_title_matches": 21,
+          "boundary_precision": 1.0,
+          "boundary_recall": 1.0,
+          "missing_pages": [],
+          "extra_pages": [],
+          "title_mismatch_pages": []
+        },
+        "text_only_fallback": {
+          "reference_boundaries": 21,
+          "predicted_boundaries": 21,
+          "exact_page_matches": 21,
+          "exact_title_matches": 21,
+          "boundary_precision": 1.0,
+          "boundary_recall": 1.0,
+          "missing_pages": [],
+          "extra_pages": [],
+          "title_mismatch_pages": []
+        },
+        "chunk_chapter_assignment_accuracy": 1.0,
+        "chunks_crossing_chapter_page_boundary": 0
+      },
+      "chunking": {
+        "configured_token_limit": 320,
+        "configured_overlap": 48,
+        "chunks": 2966,
+        "tokens": {
+          "mean": 256.38,
+          "median": 320.0,
+          "p95": 320,
+          "max": 320,
+          "min": 2,
+          "over_limit": 0,
+          "under_64": 114
+        },
+        "same_group_overlap_tokens": {
+          "pairs": 1627,
+          "mean": 41.57,
+          "median": 48,
+          "at_configured_overlap": 1409
+        },
+        "section_boundary_behavior": {
+          "outline_sections": 114,
+          "heading_found_in_extracted_page": 114,
+          "heading_retained_in_chunk": 114,
+          "heading_body_sample_available": 111,
+          "heading_and_body_same_chunk": 111,
+          "heading_retention_rate": 1.0,
+          "heading_body_co_chunk_rate": 1.0,
+          "heading_body_separated_across_chunks": 0,
+          "body_sample_not_found_in_chunks": 0,
+          "separated_samples": [],
+          "body_missing_samples": [],
+          "missed_samples": []
+        },
+        "wall_seconds": 1.019
+      },
+      "reference": {
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Essential Ideas",
+            "page": 19
+          },
+          {
+            "number": 2,
+            "title": "Atoms, Molecules, and Ions",
+            "page": 77
+          },
+          {
+            "number": 3,
+            "title": "Composition of Substances and Solutions",
+            "page": 141
+          },
+          {
+            "number": 4,
+            "title": "Stoichiometry of Chemical Reactions",
+            "page": 185
+          },
+          {
+            "number": 5,
+            "title": "Thermochemistry",
+            "page": 241
+          },
+          {
+            "number": 6,
+            "title": "Electronic Structure and Periodic Properties of Elements",
+            "page": 291
+          },
+          {
+            "number": 7,
+            "title": "Chemical Bonding and Molecular Geometry",
+            "page": 353
+          },
+          {
+            "number": 8,
+            "title": "Advanced Theories of Covalent Bonding",
+            "page": 421
+          },
+          {
+            "number": 9,
+            "title": "Gases",
+            "page": 467
+          },
+          {
+            "number": 10,
+            "title": "Liquids and Solids",
+            "page": 531
+          },
+          {
+            "number": 11,
+            "title": "Solutions and Colloids",
+            "page": 609
+          },
+          {
+            "number": 12,
+            "title": "Kinetics",
+            "page": 667
+          },
+          {
+            "number": 13,
+            "title": "Fundamental Equilibrium Concepts",
+            "page": 731
+          },
+          {
+            "number": 14,
+            "title": "Acid-Base Equilibria",
+            "page": 773
+          },
+          {
+            "number": 15,
+            "title": "Equilibria of Other Reaction Classes",
+            "page": 833
+          },
+          {
+            "number": 16,
+            "title": "Thermodynamics",
+            "page": 871
+          },
+          {
+            "number": 17,
+            "title": "Electrochemistry",
+            "page": 907
+          },
+          {
+            "number": 18,
+            "title": "Representative Metals, Metalloids, and Nonmetals",
+            "page": 951
+          },
+          {
+            "number": 19,
+            "title": "Transition Metals and Coordination Chemistry",
+            "page": 1039
+          },
+          {
+            "number": 20,
+            "title": "Organic Chemistry",
+            "page": 1087
+          },
+          {
+            "number": 21,
+            "title": "Nuclear Chemistry",
+            "page": 1137
+          }
+        ],
+        "sections": 114,
+        "chapter_start_pages": [
+          19,
+          77,
+          141,
+          185,
+          241,
+          291,
+          353,
+          421,
+          467,
+          531,
+          609,
+          667,
+          731,
+          773,
+          833,
+          871,
+          907,
+          951,
+          1039,
+          1087,
+          1137
+        ]
+      }
+    },
+    {
+      "id": "biology-2e",
+      "filename": "biology-2e.pdf",
+      "title": "Biology 2e",
+      "subject": "biology",
+      "source": "https://d3bxy9euw4e147.cloudfront.net/oscms-prodcms/media/documents/Biology2e-OP_aHSFm3Y.pdf",
+      "book_page": "https://openstax.org/details/books/biology-2e",
+      "file": {
+        "bytes": 227222946,
+        "sha256": "4d8a1900da800f4ff5793d1985aff9bbcc8093a90cac83a1fd3b592967e12354"
+      },
+      "extraction": {
+        "pages": 1578,
+        "pdf_outline_entries": 360,
+        "ocr_pages_attempted": 1,
+        "wall_seconds": 3.38,
+        "stage_timings": {
+          "pdf_open_s": 0.0105,
+          "text_extraction_s": 3.3657,
+          "ocr_pages": 1
+        },
+        "text_characters": 4150213
+      },
+      "chapter_detection": {
+        "reference_source": "PDF top-level chapter bookmarks; chapter text uses stored extracted page text",
+        "production_outline_plus_fallback": {
+          "reference_boundaries": 47,
+          "predicted_boundaries": 47,
+          "exact_page_matches": 47,
+          "exact_title_matches": 47,
+          "boundary_precision": 1.0,
+          "boundary_recall": 1.0,
+          "missing_pages": [],
+          "extra_pages": [],
+          "title_mismatch_pages": []
+        },
+        "text_only_fallback": {
+          "reference_boundaries": 47,
+          "predicted_boundaries": 47,
+          "exact_page_matches": 47,
+          "exact_title_matches": 47,
+          "boundary_precision": 1.0,
+          "boundary_recall": 1.0,
+          "missing_pages": [],
+          "extra_pages": [],
+          "title_mismatch_pages": []
+        },
+        "chunk_chapter_assignment_accuracy": 1.0,
+        "chunks_crossing_chapter_page_boundary": 0
+      },
+      "chunking": {
+        "configured_token_limit": 320,
+        "configured_overlap": 48,
+        "chunks": 3930,
+        "tokens": {
+          "mean": 262.93,
+          "median": 320.0,
+          "p95": 320,
+          "max": 320,
+          "min": 14,
+          "over_limit": 0,
+          "under_64": 137
+        },
+        "same_group_overlap_tokens": {
+          "pairs": 2337,
+          "mean": 40.93,
+          "median": 48,
+          "at_configured_overlap": 1993
+        },
+        "section_boundary_behavior": {
+          "outline_sections": 208,
+          "heading_found_in_extracted_page": 208,
+          "heading_retained_in_chunk": 208,
+          "heading_body_sample_available": 198,
+          "heading_and_body_same_chunk": 195,
+          "heading_retention_rate": 1.0,
+          "heading_body_co_chunk_rate": 0.984848,
+          "heading_body_separated_across_chunks": 3,
+          "body_sample_not_found_in_chunks": 0,
+          "separated_samples": [
+            {
+              "number": "3.2",
+              "page": 82,
+              "heading_chunk_index": 215,
+              "body_chunk_index": 216,
+              "same_chunking_group": true,
+              "source_character_overlap": 123
+            },
+            {
+              "number": "7.2",
+              "page": 215,
+              "heading_chunk_index": 520,
+              "body_chunk_index": 521,
+              "same_chunking_group": true,
+              "source_character_overlap": 150
+            },
+            {
+              "number": "38.3",
+              "page": 1209,
+              "heading_chunk_index": 2936,
+              "body_chunk_index": 2937,
+              "same_chunking_group": true,
+              "source_character_overlap": 235
+            }
+          ],
+          "body_missing_samples": [],
+          "missed_samples": []
+        },
+        "wall_seconds": 1.526
+      },
+      "reference": {
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Study of Life",
+            "page": 20
+          },
+          {
+            "number": 2,
+            "title": "The Chemical Foundation of Life",
+            "page": 46
+          },
+          {
+            "number": 3,
+            "title": "Biological Macromolecules",
+            "page": 80
+          },
+          {
+            "number": 4,
+            "title": "Cell Structure",
+            "page": 118
+          },
+          {
+            "number": 5,
+            "title": "Structure and Function of Plasma Membranes",
+            "page": 154
+          },
+          {
+            "number": 6,
+            "title": "Metabolism",
+            "page": 184
+          },
+          {
+            "number": 7,
+            "title": "Cellular Respiration",
+            "page": 210
+          },
+          {
+            "number": 8,
+            "title": "Photosynthesis",
+            "page": 238
+          },
+          {
+            "number": 9,
+            "title": "Cell Communication",
+            "page": 262
+          },
+          {
+            "number": 10,
+            "title": "Cell Reproduction",
+            "page": 290
+          },
+          {
+            "number": 11,
+            "title": "Meiosis and Sexual Reproduction",
+            "page": 318
+          },
+          {
+            "number": 12,
+            "title": "Mendel's Experiments and Heredity",
+            "page": 338
+          },
+          {
+            "number": 13,
+            "title": "Modern Understandings of Inheritance",
+            "page": 372
+          },
+          {
+            "number": 14,
+            "title": "DNA Structure and Function",
+            "page": 390
+          },
+          {
+            "number": 15,
+            "title": "Genes and Proteins",
+            "page": 418
+          },
+          {
+            "number": 16,
+            "title": "Gene Expression",
+            "page": 446
+          },
+          {
+            "number": 17,
+            "title": "Biotechnology and Genomics",
+            "page": 472
+          },
+          {
+            "number": 18,
+            "title": "Evolution and the Origin of Species",
+            "page": 502
+          },
+          {
+            "number": 19,
+            "title": "The Evolution of Populations",
+            "page": 528
+          },
+          {
+            "number": 20,
+            "title": "Phylogenies and the History of Life",
+            "page": 548
+          },
+          {
+            "number": 21,
+            "title": "Viruses",
+            "page": 570
+          },
+          {
+            "number": 22,
+            "title": "Prokaryotes: Bacteria and Archaea",
+            "page": 600
+          },
+          {
+            "number": 23,
+            "title": "Protists",
+            "page": 640
+          },
+          {
+            "number": 24,
+            "title": "Fungi",
+            "page": 678
+          },
+          {
+            "number": 25,
+            "title": "Seedless Plants",
+            "page": 712
+          },
+          {
+            "number": 26,
+            "title": "Seed Plants",
+            "page": 742
+          },
+          {
+            "number": 27,
+            "title": "Introduction to Animal Diversity",
+            "page": 774
+          },
+          {
+            "number": 28,
+            "title": "Invertebrates",
+            "page": 800
+          },
+          {
+            "number": 29,
+            "title": "Vertebrates",
+            "page": 860
+          },
+          {
+            "number": 30,
+            "title": "Plant Form and Physiology",
+            "page": 914
+          },
+          {
+            "number": 31,
+            "title": "Soil and Plant Nutrition",
+            "page": 962
+          },
+          {
+            "number": 32,
+            "title": "Plant Reproduction",
+            "page": 982
+          },
+          {
+            "number": 33,
+            "title": "The Animal Body: Basic Form and Function",
+            "page": 1016
+          },
+          {
+            "number": 34,
+            "title": "Animal Nutrition and the Digestive System",
+            "page": 1044
+          },
+          {
+            "number": 35,
+            "title": "The Nervous System",
+            "page": 1076
+          },
+          {
+            "number": 36,
+            "title": "Sensory Systems",
+            "page": 1120
+          },
+          {
+            "number": 37,
+            "title": "The Endocrine System",
+            "page": 1156
+          },
+          {
+            "number": 38,
+            "title": "The Musculoskeletal System",
+            "page": 1190
+          },
+          {
+            "number": 39,
+            "title": "The Respiratory System",
+            "page": 1234
+          },
+          {
+            "number": 40,
+            "title": "The Circulatory System",
+            "page": 1262
+          },
+          {
+            "number": 41,
+            "title": "Osmotic Regulation and Excretion",
+            "page": 1288
+          },
+          {
+            "number": 42,
+            "title": "The Immune System",
+            "page": 1312
+          },
+          {
+            "number": 43,
+            "title": "Animal Reproduction and Development",
+            "page": 1346
+          },
+          {
+            "number": 44,
+            "title": "Ecology and the Biosphere",
+            "page": 1382
+          },
+          {
+            "number": 45,
+            "title": "Population and Community Ecology",
+            "page": 1418
+          },
+          {
+            "number": 46,
+            "title": "Ecosystems",
+            "page": 1470
+          },
+          {
+            "number": 47,
+            "title": "Conservation Biology and Biodiversity",
+            "page": 1500
+          }
+        ],
+        "sections": 208,
+        "chapter_start_pages": [
+          20,
+          46,
+          80,
+          118,
+          154,
+          184,
+          210,
+          238,
+          262,
+          290,
+          318,
+          338,
+          372,
+          390,
+          418,
+          446,
+          472,
+          502,
+          528,
+          548,
+          570,
+          600,
+          640,
+          678,
+          712,
+          742,
+          774,
+          800,
+          860,
+          914,
+          962,
+          982,
+          1016,
+          1044,
+          1076,
+          1120,
+          1156,
+          1190,
+          1234,
+          1262,
+          1288,
+          1312,
+          1346,
+          1382,
+          1418,
+          1470,
+          1500
+        ]
+      }
+    }
+  ]
+}

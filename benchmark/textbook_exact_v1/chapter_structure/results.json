@@ -1,0 +1,194 @@
+{
+  "book": "OpenStax University Physics Volume 1",
+  "corpus_chunks": 2470,
+  "benchmark_cases": 122,
+  "answerable_cases": 102,
+  "chapter_detection": {
+    "detected_chapters": 17,
+    "gold_chapters": 17,
+    "exact_start_page_matches": 17,
+    "boundary_precision": 1.0,
+    "boundary_recall": 1.0,
+    "chunk_assignment_accuracy_including_frontmatter": 1.0,
+    "gold_start_pages": {
+      "1": 15,
+      "2": 53,
+      "3": 117,
+      "4": 169,
+      "5": 219,
+      "6": 279,
+      "7": 343,
+      "8": 375,
+      "9": 413,
+      "10": 491,
+      "11": 563,
+      "12": 605,
+      "13": 653,
+      "14": 709,
+      "15": 769,
+      "16": 815,
+      "17": 875
+    },
+    "predicted_chapters": [
+      {
+        "chapter_index": 1,
+        "title": "UNITS AND MEASUREMENT",
+        "start_page": 15,
+        "end_page": 52,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 2,
+        "title": "VECTORS",
+        "start_page": 53,
+        "end_page": 116,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 3,
+        "title": "MOTION ALONG A STRAIGHT LINE",
+        "start_page": 117,
+        "end_page": 168,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 4,
+        "title": "MOTION IN TWO AND THREE DIMENSIONS",
+        "start_page": 169,
+        "end_page": 218,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 5,
+        "title": "NEWTON'S LAWS OF MOTION",
+        "start_page": 219,
+        "end_page": 278,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 6,
+        "title": "APPLICATIONS OF NEWTON'S LAWS",
+        "start_page": 279,
+        "end_page": 342,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 7,
+        "title": "WORK AND KINETIC ENERGY",
+        "start_page": 343,
+        "end_page": 374,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 8,
+        "title": "POTENTIAL ENERGY AND CONSERVATION OF ENERGY",
+        "start_page": 375,
+        "end_page": 412,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 9,
+        "title": "LINEAR MOMENTUM AND COLLISIONS",
+        "start_page": 413,
+        "end_page": 490,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 10,
+        "title": "FIXED-AXIS ROTATION",
+        "start_page": 491,
+        "end_page": 562,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 11,
+        "title": "ANGULAR MOMENTUM",
+        "start_page": 563,
+        "end_page": 604,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 12,
+        "title": "STATIC EQUILIBRIUM AND ELASTICITY",
+        "start_page": 605,
+        "end_page": 652,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 13,
+        "title": "GRAVITATION",
+        "start_page": 653,
+        "end_page": 708,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 14,
+        "title": "FLUID MECHANICS",
+        "start_page": 709,
+        "end_page": 768,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 15,
+        "title": "OSCILLATIONS",
+        "start_page": 769,
+        "end_page": 814,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 16,
+        "title": "WAVES",
+        "start_page": 815,
+        "end_page": 874,
+        "detection_method": "text_heading"
+      },
+      {
+        "chapter_index": 17,
+        "title": "SOUND",
+        "start_page": 875,
+        "end_page": 1018,
+        "detection_method": "text_heading"
+      }
+    ]
+  },
+  "retrieval": {
+    "baseline_unscoped": {
+      "cases": 102,
+      "chapter_scoped_cases": 0,
+      "exact_hit@1": 0.470588,
+      "gold_recall@1": 0.405229,
+      "mrr@1": 0.470588,
+      "exact_hit@5": 0.77451,
+      "gold_recall@5": 0.641568,
+      "mrr@5": 0.590359,
+      "exact_hit@10": 0.911765,
+      "gold_recall@10": 0.764109,
+      "mrr@10": 0.609135,
+      "exact_hit@15": 0.95098,
+      "gold_recall@15": 0.817486,
+      "mrr@15": 0.6127
+    },
+    "selected_chapter_scoped": {
+      "cases": 102,
+      "chapter_scoped_cases": 102,
+      "exact_hit@1": 0.5,
+      "gold_recall@1": 0.42116,
+      "mrr@1": 0.5,
+      "exact_hit@5": 0.823529,
+      "gold_recall@5": 0.681873,
+      "mrr@5": 0.628758,
+      "exact_hit@10": 0.960784,
+      "gold_recall@10": 0.816396,
+      "mrr@10": 0.648704,
+      "exact_hit@15": 0.970588,
+      "gold_recall@15": 0.842241,
+      "mrr@15": 0.649358
+    },
+    "scope_note": "The case chapter field represents a learner explicitly selecting that chapter; no query-topic classifier is evaluated."
+  },
+  "limitations": [
+    "The original PDF was not available in the workspace; this reuses the persisted 2,470-chunk corpus derived from that same book.",
+    "The stored E5 similarity matrix is reused, so this isolates candidate-scope effects and does not measure ingestion time or OCR/bookmark extraction latency.",
+    "Exact retrieval uses the benchmark's existing exact gold chunk IDs; chapter filtering is evaluated only for cases with a labeled chapter."
+  ]
+}

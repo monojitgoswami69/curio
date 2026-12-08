@@ -1,0 +1,538 @@
+{
+  "summary": {
+    "model": "intfloat/e5-small-v2",
+    "device": "CPU",
+    "warmup_queries": 1,
+    "measured_queries": 122,
+    "one_query_per_encode_call": true,
+    "max_sequence_length": 512,
+    "batch_size": 1,
+    "latency_includes": "local SentenceTransformer encode call; excludes model load and HTTP/API overhead",
+    "latency_ms": {
+      "count": 122,
+      "min_ms": 5.039334000000117,
+      "max_ms": 8.138375000000142,
+      "mean_ms": 5.74412368032786,
+      "median_ms": 5.677270499999887,
+      "p95_ms": 6.459027750000112
+    },
+    "metrics_answerable_only": {
+      "exact_chunk_hit_at_1": 0.47058823529411764,
+      "qrel_recall_at_1": 0.40522875816993464,
+      "exact_chunk_hit_at_5": 0.7745098039215687,
+      "qrel_recall_at_5": 0.6415682084799731,
+      "exact_chunk_hit_at_10": 0.9117647058823529,
+      "qrel_recall_at_10": 0.7641088486676721,
+      "mrr_at_10": 0.6091347650171179
+    },
+    "metrics_match_existing_saved_result": {
+      "exact_chunk_hit_at_1": true,
+      "qrel_recall_at_1": true,
+      "exact_chunk_hit_at_5": true,
+      "qrel_recall_at_5": true,
+      "exact_chunk_hit_at_10": true,
+      "qrel_recall_at_10": true,
+      "mrr_at_10": true
+    },
+    "original_saved_result_query_total_batch32_s": 0.16931958300119732,
+    "original_saved_result_query_mean_batch32_ms": 1.3878654344360437,
+    "runtime": {
+      "python": "3.9.6",
+      "sentence_transformers": "5.1.2",
+      "torch": "2.8.0",
+      "transformers": "4.57.6",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "model_snapshot": "ffb93f3bd4047442299a41ebb6fa998a38507c52"
+    }
+  },
+  "samples": [
+    {
+      "case_id": "UPV1-C01-01",
+      "latency_ms": 7.2587500000000915
+    },
+    {
+      "case_id": "UPV1-C01-02",
+      "latency_ms": 8.138375000000142
+    },
+    {
+      "case_id": "UPV1-C01-03",
+      "latency_ms": 5.773040999999868
+    },
+    {
+      "case_id": "UPV1-C01-04",
+      "latency_ms": 6.207290999999948
+    },
+    {
+      "case_id": "UPV1-C01-05",
+      "latency_ms": 5.627625000000247
+    },
+    {
+      "case_id": "UPV1-C01-06",
+      "latency_ms": 6.343707999999726
+    },
+    {
+      "case_id": "UPV1-C02-01",
+      "latency_ms": 6.280209000000259
+    },
+    {
+      "case_id": "UPV1-C02-02",
+      "latency_ms": 6.073584000000132
+    },
+    {
+      "case_id": "UPV1-C02-03",
+      "latency_ms": 5.91974999999989
+    },
+    {
+      "case_id": "UPV1-C02-04",
+      "latency_ms": 6.419959000000031
+    },
+    {
+      "case_id": "UPV1-C02-05",
+      "latency_ms": 6.467082999999985
+    },
+    {
+      "case_id": "UPV1-C02-06",
+      "latency_ms": 5.858749999999802
+    },
+    {
+      "case_id": "UPV1-C03-01",
+      "latency_ms": 6.468499999999988
+    },
+    {
+      "case_id": "UPV1-C03-02",
+      "latency_ms": 5.625792000000018
+    },
+    {
+      "case_id": "UPV1-C03-03",
+      "latency_ms": 6.0879159999998045
+    },
+    {
+      "case_id": "UPV1-C03-04",
+      "latency_ms": 5.540707999999839
+    },
+    {
+      "case_id": "UPV1-C03-05",
+      "latency_ms": 6.516375000000352
+    },
+    {
+      "case_id": "UPV1-C03-06",
+      "latency_ms": 5.900500000000086
+    },
+    {
+      "case_id": "UPV1-C04-01",
+      "latency_ms": 6.384333000000186
+    },
+    {
+      "case_id": "UPV1-C04-02",
+      "latency_ms": 5.986000000000047
+    },
+    {
+      "case_id": "UPV1-C04-03",
+      "latency_ms": 6.144625000000126
+    },
+    {
+      "case_id": "UPV1-C04-04",
+      "latency_ms": 5.941834000000146
+    },
+    {
+      "case_id": "UPV1-C04-05",
+      "latency_ms": 7.08175000000022
+    },
+    {
+      "case_id": "UPV1-C04-06",
+      "latency_ms": 6.342667000000191
+    },
+    {
+      "case_id": "UPV1-C05-01",
+      "latency_ms": 5.921666999999964
+    },
+    {
+      "case_id": "UPV1-C05-02",
+      "latency_ms": 6.093666999999581
+    },
+    {
+      "case_id": "UPV1-C05-03",
+      "latency_ms": 5.591791999999707
+    },
+    {
+      "case_id": "UPV1-C05-04",
+      "latency_ms": 6.244666999999815
+    },
+    {
+      "case_id": "UPV1-C05-05",
+      "latency_ms": 5.689166999999884
+    },
+    {
+      "case_id": "UPV1-C05-06",
+      "latency_ms": 5.25766700000041
+    },
+    {
+      "case_id": "UPV1-C06-01",
+      "latency_ms": 5.910415999999863
+    },
+    {
+      "case_id": "UPV1-C06-02",
+      "latency_ms": 5.979292000000136
+    },
+    {
+      "case_id": "UPV1-C06-03",
+      "latency_ms": 5.814333000000005
+    },
+    {
+      "case_id": "UPV1-C06-04",
+      "latency_ms": 5.799458000000257
+    },
+    {
+      "case_id": "UPV1-C06-05",
+      "latency_ms": 6.461084000000117
+    },
+    {
+      "case_id": "UPV1-C06-06",
+      "latency_ms": 6.025917000000103
+    },
+    {
+      "case_id": "UPV1-C07-01",
+      "latency_ms": 5.7755829999996955
+    },
+    {
+      "case_id": "UPV1-C07-02",
+      "latency_ms": 5.297333000000126
+    },
+    {
+      "case_id": "UPV1-C07-03",
+      "latency_ms": 5.946000000000229
+    },
+    {
+      "case_id": "UPV1-C07-04",
+      "latency_ms": 5.654083000000032
+    },
+    {
+      "case_id": "UPV1-C07-05",
+      "latency_ms": 5.460999999999938
+    },
+    {
+      "case_id": "UPV1-C07-06",
+      "latency_ms": 5.574332999999765
+    },
+    {
+      "case_id": "UPV1-C08-01",
+      "latency_ms": 5.757500000000082
+    },
+    {
+      "case_id": "UPV1-C08-02",
+      "latency_ms": 6.2069999999998515
+    },
+    {
+      "case_id": "UPV1-C08-03",
+      "latency_ms": 5.914166999999804
+    },
+    {
+      "case_id": "UPV1-C08-05",
+      "latency_ms": 5.413417000000198
+    },
+    {
+      "case_id": "UPV1-C08-06",
+      "latency_ms": 5.850999999999829
+    },
+    {
+      "case_id": "UPV1-C09-01",
+      "latency_ms": 5.220833000000091
+    },
+    {
+      "case_id": "UPV1-C09-02",
+      "latency_ms": 6.048333999999933
+    },
+    {
+      "case_id": "UPV1-C09-03",
+      "latency_ms": 5.724708000000245
+    },
+    {
+      "case_id": "UPV1-C09-04",
+      "latency_ms": 5.4951669999998565
+    },
+    {
+      "case_id": "UPV1-C09-05",
+      "latency_ms": 5.493667000000091
+    },
+    {
+      "case_id": "UPV1-C09-06",
+      "latency_ms": 5.6761660000002045
+    },
+    {
+      "case_id": "UPV1-C10-01",
+      "latency_ms": 5.427957999999844
+    },
+    {
+      "case_id": "UPV1-C10-02",
+      "latency_ms": 5.357749999999939
+    },
+    {
+      "case_id": "UPV1-C10-03",
+      "latency_ms": 5.711374999999741
+    },
+    {
+      "case_id": "UPV1-C10-05",
+      "latency_ms": 5.584208000000146
+    },
+    {
+      "case_id": "UPV1-C10-06",
+      "latency_ms": 5.710042000000026
+    },
+    {
+      "case_id": "UPV1-C11-01",
+      "latency_ms": 5.347791999999796
+    },
+    {
+      "case_id": "UPV1-C11-02",
+      "latency_ms": 5.342791999999985
+    },
+    {
+      "case_id": "UPV1-C11-03",
+      "latency_ms": 5.26049999999989
+    },
+    {
+      "case_id": "UPV1-C11-04",
+      "latency_ms": 5.672416999999985
+    },
+    {
+      "case_id": "UPV1-C11-05",
+      "latency_ms": 5.499374999999862
+    },
+    {
+      "case_id": "UPV1-C11-06",
+      "latency_ms": 5.630833999999751
+    },
+    {
+      "case_id": "UPV1-C12-01",
+      "latency_ms": 5.643124999999749
+    },
+    {
+      "case_id": "UPV1-C12-02",
+      "latency_ms": 5.552790999999946
+    },
+    {
+      "case_id": "UPV1-C12-03",
+      "latency_ms": 5.127792000000131
+    },
+    {
+      "case_id": "UPV1-C12-04",
+      "latency_ms": 5.674915999999808
+    },
+    {
+      "case_id": "UPV1-C12-05",
+      "latency_ms": 5.730624999999989
+    },
+    {
+      "case_id": "UPV1-C12-06",
+      "latency_ms": 5.334250000000207
+    },
+    {
+      "case_id": "UPV1-C13-01",
+      "latency_ms": 5.300624999999837
+    },
+    {
+      "case_id": "UPV1-C13-02",
+      "latency_ms": 5.129709000000204
+    },
+    {
+      "case_id": "UPV1-C13-04",
+      "latency_ms": 5.710207999999994
+    },
+    {
+      "case_id": "UPV1-C13-05",
+      "latency_ms": 5.796875000000146
+    },
+    {
+      "case_id": "UPV1-C13-06",
+      "latency_ms": 5.897332999999616
+    },
+    {
+      "case_id": "UPV1-C14-01",
+      "latency_ms": 5.048166000000354
+    },
+    {
+      "case_id": "UPV1-C14-02",
+      "latency_ms": 5.633792000000248
+    },
+    {
+      "case_id": "UPV1-C14-03",
+      "latency_ms": 5.647333999999837
+    },
+    {
+      "case_id": "UPV1-C14-04",
+      "latency_ms": 6.0032500000000155
+    },
+    {
+      "case_id": "UPV1-C14-05",
+      "latency_ms": 5.868582999999816
+    },
+    {
+      "case_id": "UPV1-C14-06",
+      "latency_ms": 5.633582999999831
+    },
+    {
+      "case_id": "UPV1-C15-01",
+      "latency_ms": 5.17499999999993
+    },
+    {
+      "case_id": "UPV1-C15-02",
+      "latency_ms": 6.106207999999835
+    },
+    {
+      "case_id": "UPV1-C15-03",
+      "latency_ms": 5.679124999999896
+    },
+    {
+      "case_id": "UPV1-C15-04",
+      "latency_ms": 5.750874999999933
+    },
+    {
+      "case_id": "UPV1-C15-05",
+      "latency_ms": 5.505750000000198
+    },
+    {
+      "case_id": "UPV1-C15-06",
+      "latency_ms": 5.708457999999972
+    },
+    {
+      "case_id": "UPV1-C16-01",
+      "latency_ms": 5.908916000000097
+    },
+    {
+      "case_id": "UPV1-C16-02",
+      "latency_ms": 5.678374999999569
+    },
+    {
+      "case_id": "UPV1-C16-03",
+      "latency_ms": 5.381916999999792
+    },
+    {
+      "case_id": "UPV1-C16-04",
+      "latency_ms": 5.643333000000084
+    },
+    {
+      "case_id": "UPV1-C16-05",
+      "latency_ms": 5.5511670000001345
+    },
+    {
+      "case_id": "UPV1-C16-06",
+      "latency_ms": 5.6487919999996805
+    },
+    {
+      "case_id": "UPV1-C17-01",
+      "latency_ms": 5.064958000000175
+    },
+    {
+      "case_id": "UPV1-C17-02",
+      "latency_ms": 5.4739580000000565
+    },
+    {
+      "case_id": "UPV1-C17-03",
+      "latency_ms": 5.039334000000117
+    },
+    {
+      "case_id": "UPV1-C17-04",
+      "latency_ms": 5.709584000000323
+    },
+    {
+      "case_id": "UPV1-C17-05",
+      "latency_ms": 5.60495800000016
+    },
+    {
+      "case_id": "UPV1-C08-04",
+      "latency_ms": 5.200208999999845
+    },
+    {
+      "case_id": "UPV1-C10-04",
+      "latency_ms": 5.244750000000131
+    },
+    {
+      "case_id": "UPV1-C13-03",
+      "latency_ms": 5.6351669999998855
+    },
+    {
+      "case_id": "UPV1-C17-06",
+      "latency_ms": 5.137416999999811
+    },
+    {
+      "case_id": "UPV1-N01",
+      "latency_ms": 5.69937499999984
+    },
+    {
+      "case_id": "UPV1-N02",
+      "latency_ms": 5.8108340000000425
+    },
+    {
+      "case_id": "UPV1-N03",
+      "latency_ms": 5.603374999999744
+    },
+    {
+      "case_id": "UPV1-N04",
+      "latency_ms": 6.01445899999975
+    },
+    {
+      "case_id": "UPV1-N05",
+      "latency_ms": 5.8680830000001905
+    },
+    {
+      "case_id": "UPV1-N06",
+      "latency_ms": 5.415084000000014
+    },
+    {
+      "case_id": "UPV1-N07",
+      "latency_ms": 5.668250000000263
+    },
+    {
+      "case_id": "UPV1-N08",
+      "latency_ms": 5.956834000000022
+    },
+    {
+      "case_id": "UPV1-N09",
+      "latency_ms": 5.504750000000058
+    },
+    {
+      "case_id": "UPV1-N10",
+      "latency_ms": 5.307500000000243
+    },
+    {
+      "case_id": "UPV1-N11",
+      "latency_ms": 5.313499999999749
+    },
+    {
+      "case_id": "UPV1-N12",
+      "latency_ms": 5.438832999999921
+    },
+    {
+      "case_id": "UPV1-N13",
+      "latency_ms": 5.499791999999726
+    },
+    {
+      "case_id": "UPV1-N14",
+      "latency_ms": 5.79320800000005
+    },
+    {
+      "case_id": "UPV1-N15",
+      "latency_ms": 5.544374999999935
+    },
+    {
+      "case_id": "UPV1-N16",
+      "latency_ms": 5.399000000000154
+    },
+    {
+      "case_id": "UPV1-N17",
+      "latency_ms": 5.463666999999894
+    },
+    {
+      "case_id": "UPV1-N18",
+      "latency_ms": 5.359291999999627
+    },
+    {
+      "case_id": "UPV1-N19",
+      "latency_ms": 5.846584000000377
+    },
+    {
+      "case_id": "UPV1-N20",
+      "latency_ms": 5.461500000000008
+    }
+  ]
+}

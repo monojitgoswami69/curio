@@ -1,0 +1,87 @@
+{
+  "run_completed_at": "2026-12-08T12:07:20.555975+00:00",
+  "requested_cases_per_condition": 10,
+  "condition_count": 10,
+  "total_requested_completions": 100,
+  "successful_unique_completions": 100,
+  "failed_unique_completions": 0,
+  "blind_judgable_responses": 100,
+  "temperature": 0.4,
+  "max_output_tokens": 4096,
+  "provider_rate_limits": {
+    "gemini_rpm_max": 13.33,
+    "sarvam_rpm_max_combined": 48
+  },
+  "condition_counts": {
+    "gemini|minimal": {
+      "blind_condition": "C03",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "gemini|low": {
+      "blind_condition": "C04",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "gemini|medium": {
+      "blind_condition": "C01",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "gemini|high": {
+      "blind_condition": "C06",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "deepseek|none": {
+      "blind_condition": "C08",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "deepseek|low": {
+      "blind_condition": "C02",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "deepseek|medium": {
+      "blind_condition": "C07",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "deepseek|high": {
+      "blind_condition": "C05",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "glm|low": {
+      "blind_condition": "C10",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    },
+    "glm|high": {
+      "blind_condition": "C09",
+      "success": 10,
+      "failed": 0,
+      "standard_success": 5,
+      "teaching_success": 5
+    }
+  }
+}

@@ -78,25 +78,35 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ApiRegistrationTests(unittest.TestCase):
-    def test_python_api_registers_the_migrated_feature_routes(self):
-        # Inspect the public route contract. Recent FastAPI releases keep some
-        # included routers lazy in ``app.routes`` instead of flattening them.
+    def test_python_api_registers_public_feature_routes_but_hides_internal_embedding_routes(self):
+        # Recent FastAPI releases keep some included routers lazy in
+        # ``app.routes`` instead of flattening them.
         paths = set(create_app("pytorch").openapi()["paths"])
         expected = {
-            "/health", "/embed", "/embed/batch",
+            "/health",
             "/api/v1/query/stream", "/api/v1/search", "/api/v1/sessions",
             "/api/v1/ingest", "/api/v1/documents/{document_id}/reindex",
             "/api/v1/quiz/generate", "/api/v1/assignments/generate",
             "/api/v1/flashcards/generate", "/api/v1/flashcards/from-selection",
         }
         self.assertTrue(expected.issubset(paths))
+        self.assertNotIn("/embed", paths)
+        self.assertNotIn("/embed/batch", paths)
 
-    def test_public_embedding_route_fails_closed_without_a_configured_key(self):
+    def test_embedding_routes_require_loopback_and_curio_key(self):
         from worker.api import main
-        with patch.object(main, "get_settings", return_value=ApiSettings(_env_file=None, embedding_api_key="unit-key")):
+        with patch.object(main, "get_settings", return_value=ApiSettings(_env_file=None, curio_api_key="unit-key")):
             with self.assertRaises(HTTPException):
                 main._authorize_embedding_request(None)
             main._authorize_embedding_request("unit-key")
+
+        with self.assertRaises(HTTPException) as raised:
+            main._require_loopback_client(request())
+        self.assertEqual(raised.exception.status_code, 403)
+
+        loopback_request = request()
+        loopback_request.scope["client"] = ("127.0.0.1", 123)
+        main._require_loopback_client(loopback_request)
 
 
 class WorkerMaintenanceTests(unittest.IsolatedAsyncioTestCase):

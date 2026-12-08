@@ -15,20 +15,20 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-EMBEDDING_SERVICE_URL = os.environ.get("LOCAL_EMBEDDING_URL") or os.environ.get("EMBEDDING_SERVICE_URL") or "http://127.0.0.1:8100"
+WORKER_API_URL = os.environ.get("LOCAL_EMBEDDING_URL") or "http://127.0.0.1:8100"
 TIMEOUT_S = 120.0
-EMBEDDING_API_KEY = os.environ.get("EMBEDDING_API_KEY", "")
+CURIO_API_KEY = os.environ.get("CURIO_API_KEY", "")
 
 
 def get_service_url() -> str:
     """Return the sibling API's local embedding URL."""
-    return os.environ.get("LOCAL_EMBEDDING_URL", EMBEDDING_SERVICE_URL)
+    return os.environ.get("LOCAL_EMBEDDING_URL", WORKER_API_URL)
 
 
 def set_service_url(url: str) -> None:
     """Override the sibling API URL for tests and local development."""
-    global EMBEDDING_SERVICE_URL
-    EMBEDDING_SERVICE_URL = url
+    global WORKER_API_URL
+    WORKER_API_URL = url
 
 
 def format_vector(values) -> str:
@@ -91,7 +91,7 @@ async def embed_texts_via_service(
             resp = await client.post(
                 f"{url}/embed/batch",
                 json={"texts": batch, "is_query": is_query},
-                headers={"X-Embedding-API-Key": EMBEDDING_API_KEY} if EMBEDDING_API_KEY else None,
+                headers={"X-Curio-API-Key": CURIO_API_KEY} if CURIO_API_KEY else None,
             )
 
             if resp.status_code != 200:
@@ -119,7 +119,7 @@ async def embed_single_via_service(text: str, is_query: bool = True) -> list[flo
         resp = await client.post(
             f"{url}/embed",
             json={"text": text, "is_query": is_query},
-            headers={"X-Embedding-API-Key": EMBEDDING_API_KEY} if EMBEDDING_API_KEY else None,
+            headers={"X-Curio-API-Key": CURIO_API_KEY} if CURIO_API_KEY else None,
             timeout=TIMEOUT_S,
         )
 

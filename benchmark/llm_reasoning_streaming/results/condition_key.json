@@ -1,0 +1,77 @@
+{
+  "warning": "Do not provide this file to the blind judge.",
+  "condition_labels": {
+    "gemini|minimal": "C03",
+    "gemini|low": "C04",
+    "gemini|medium": "C01",
+    "gemini|high": "C06",
+    "deepseek|none": "C08",
+    "deepseek|low": "C02",
+    "deepseek|medium": "C07",
+    "deepseek|high": "C05",
+    "glm|low": "C10",
+    "glm|high": "C09"
+  },
+  "conditions": {
+    "gemini|minimal": {
+      "model_key": "gemini",
+      "model_id": "gemini-3.5-flash-lite",
+      "provider": "google",
+      "effort": "minimal"
+    },
+    "gemini|low": {
+      "model_key": "gemini",
+      "model_id": "gemini-3.5-flash-lite",
+      "provider": "google",
+      "effort": "low"
+    },
+    "gemini|medium": {
+      "model_key": "gemini",
+      "model_id": "gemini-3.5-flash-lite",
+      "provider": "google",
+      "effort": "medium"
+    },
+    "gemini|high": {
+      "model_key": "gemini",
+      "model_id": "gemini-3.5-flash-lite",
+      "provider": "google",
+      "effort": "high"
+    },
+    "deepseek|none": {
+      "model_key": "deepseek",
+      "model_id": "deepseekv4.1-flash-1017",
+      "provider": "sarvam",
+      "effort": "none"
+    },
+    "deepseek|low": {
+      "model_key": "deepseek",
+      "model_id": "deepseekv4.1-flash-1017",
+      "provider": "sarvam",
+      "effort": "low"
+    },
+    "deepseek|medium": {
+      "model_key": "deepseek",
+      "model_id": "deepseekv4.1-flash-1017",
+      "provider": "sarvam",
+      "effort": "medium"
+    },
+    "deepseek|high": {
+      "model_key": "deepseek",
+      "model_id": "deepseekv4.1-flash-1017",
+      "provider": "sarvam",
+      "effort": "high"
+    },
+    "glm|low": {
+      "model_key": "glm",
+      "model_id": "glm5.3-flash",
+      "provider": "sarvam",
+      "effort": "low"
+    },
+    "glm|high": {
+      "model_key": "glm",
+      "model_id": "glm5.3-flash",
+      "provider": "sarvam",
+      "effort": "high"
+    }
+  }
+}

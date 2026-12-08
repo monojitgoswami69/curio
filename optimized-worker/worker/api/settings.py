@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class ApiSettings(BaseSettings):
     jwt_secret: str = Field(default="", alias="JWT_SECRET")
-    embedding_api_key: str = Field(default="", alias="EMBEDDING_API_KEY")
+    curio_api_key: str = Field(default="", alias="CURIO_API_KEY")
     ai_provider_egress_enabled: bool = Field(default=False, alias="AI_PROVIDER_EGRESS_ENABLED")
     model_name: str = Field(default="intfloat/e5-small-v2", validation_alias=AliasChoices("EMBEDDING_MODEL", "LOCAL_EMBEDDING_MODEL"))
     model_dim: int = Field(default=384, alias="EMBEDDING_DIM")

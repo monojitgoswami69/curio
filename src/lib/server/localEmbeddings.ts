@@ -1,22 +1,22 @@
 /**
- * Local Embedding Client — HTTP client for the local embedding service.
+ * Local Embedding Client — HTTP fallback client for the unified Python worker.
  *
- * Calls POST http://127.0.0.1:8100/embed for query embeddings.
- * Does NOT load SentenceTransformer. The model lives in the embedding service process.
+ * Calls the worker's loopback-only POST /embed endpoint for query embeddings.
+ * Does NOT load SentenceTransformer. The model lives in the worker API process.
  *
  * Preprocessing:
- * - E5 prefix ("query: " / "passage: ") is applied by the embedding service, NOT here.
- * - L2 normalization is applied by the embedding service.
+ * - E5 prefix ("query: " / "passage: ") is applied by the worker, NOT here.
+ * - L2 normalization is applied by the worker.
  * - This client just sends raw text and receives the embedding.
  */
 
-const EMBEDDING_SERVICE_URL =
+const WORKER_API_URL =
   process.env.LOCAL_EMBEDDING_URL || 'http://127.0.0.1:8100';
 const TIMEOUT_MS = parseInt(process.env.LOCAL_EMBEDDING_TIMEOUT_MS || '120000', 10);
-const EMBEDDING_API_KEY = process.env.EMBEDDING_API_KEY;
+const CURIO_API_KEY = process.env.CURIO_API_KEY;
 
 /**
- * Get a single query embedding from the local embedding service.
+ * Get a single query embedding from the unified worker.
  *
  * @param text - Raw query text (no prefix needed — service handles E5 conventions)
  * @returns 384-dimensional L2-normalized embedding
@@ -27,11 +27,11 @@ export async function getLocalEmbedding(text: string): Promise<number[]> {
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const res = await fetch(`${EMBEDDING_SERVICE_URL}/embed`, {
+    const res = await fetch(`${WORKER_API_URL}/embed`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(EMBEDDING_API_KEY ? { 'X-Embedding-API-Key': EMBEDDING_API_KEY } : {}),
+        ...(CURIO_API_KEY ? { 'X-Curio-API-Key': CURIO_API_KEY } : {}),
       },
       body: JSON.stringify({ text, is_query: true }),
       signal: controller.signal,
@@ -40,8 +40,8 @@ export async function getLocalEmbedding(text: string): Promise<number[]> {
     if (!res.ok) {
       const detail = await res.text().catch(() => 'Unknown error');
       throw new Error(
-        `Local embedding service returned ${res.status}: ${detail}. ` +
-          `Is the embedding service running on ${EMBEDDING_SERVICE_URL}?`
+        `Curio worker returned ${res.status}: ${detail}. ` +
+          `Is the unified backend running on ${WORKER_API_URL}?`
       );
     }
 
@@ -50,15 +50,14 @@ export async function getLocalEmbedding(text: string): Promise<number[]> {
   } catch (err: any) {
     if (err.name === 'AbortError') {
       throw new Error(
-        `Local embedding service timed out after ${TIMEOUT_MS}ms. ` +
-          `Is the embedding service running on ${EMBEDDING_SERVICE_URL}?`
+        `Curio worker embedding request timed out after ${TIMEOUT_MS}ms. ` +
+          `Is the unified backend running on ${WORKER_API_URL}?`
       );
     }
     if (err.cause?.code === 'ECONNREFUSED') {
       throw new Error(
-        `Cannot connect to local embedding service at ${EMBEDDING_SERVICE_URL}. ` +
-          `Start it with: cd embedding-service && source .venv/bin/activate && ` +
-          `uvicorn app.main:app --host 127.0.0.1 --port 8100`
+          `Cannot connect to the Curio worker at ${WORKER_API_URL}. ` +
+          `Start the unified backend with the supervisor command documented in README.md.`
       );
     }
     throw err;
@@ -68,7 +67,7 @@ export async function getLocalEmbedding(text: string): Promise<number[]> {
 }
 
 /**
- * Get batch embeddings from the local embedding service.
+ * Get batch embeddings from the unified worker.
  */
 export async function getLocalBatchEmbeddings(
   texts: string[],
@@ -87,11 +86,11 @@ export async function getLocalBatchEmbeddings(
   try {
     for (let i = 0; i < texts.length; i += requestBatchSize) {
       const batch = texts.slice(i, i + requestBatchSize);
-      const res = await fetch(`${EMBEDDING_SERVICE_URL}/embed/batch`, {
+      const res = await fetch(`${WORKER_API_URL}/embed/batch`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(EMBEDDING_API_KEY ? { 'X-Embedding-API-Key': EMBEDDING_API_KEY } : {}),
+          ...(CURIO_API_KEY ? { 'X-Curio-API-Key': CURIO_API_KEY } : {}),
         },
         body: JSON.stringify({ texts: batch, is_query: isQuery }),
         signal: controller.signal,
@@ -118,11 +117,11 @@ export async function getLocalBatchEmbeddings(
 }
 
 /**
- * Check if the local embedding service is ready.
+ * Check if the unified worker is ready.
  */
 export async function isLocalEmbeddingReady(): Promise<boolean> {
   try {
-    const res = await fetch(`${EMBEDDING_SERVICE_URL}/health`, {
+    const res = await fetch(`${WORKER_API_URL}/health`, {
       signal: AbortSignal.timeout(2000),
     });
     if (!res.ok) return false;

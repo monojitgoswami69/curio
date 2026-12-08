@@ -1,0 +1,372 @@
+{
+  "benchmark": "Curio Standard Chat vs Teaching Mode",
+  "created_at_utc": "2026-12-08T10:11:16Z",
+  "generation_settings": {
+    "temperature": 0.4,
+    "max_output_tokens": 4096,
+    "reasoning_effort": "low",
+    "transient_error_max_attempts": 5
+  },
+  "corpus_validation": {
+    "successful_responses": 300,
+    "expected_responses": 300,
+    "failed_request_rows_preserved": 2,
+    "duplicate_successes": 0,
+    "missing_expected_turns": 0,
+    "unexpected_turns": 0,
+    "blind_sessions": 30,
+    "blind_turns": 300,
+    "blind_chat_counts_by_label": {
+      "Model A": 10,
+      "Model B": 10,
+      "Model C": 10
+    },
+    "blind_turn_counts_by_label": {
+      "Model A": 100,
+      "Model B": 100,
+      "Model C": 100
+    },
+    "all_visible": true
+  },
+  "latency_definition": {
+    "response_latency_ms": "client-observed provider HTTP round-trip for the successful attempt; RPM pacing excluded",
+    "elapsed_including_retries_ms": "provider HTTP durations plus exponential retry waits for the response record; intentional RPM pacing excluded",
+    "ttft": "not measured because requests use non-streaming APIs"
+  },
+  "retry_policy_note": "Two initial Gemini high-demand 503 sequences each used the then-configured three attempts. After those events, the retry maximum was raised to five with exponential backoff; generation settings and prompts were unchanged.",
+  "models": [
+    {
+      "model_key": "deepseek",
+      "model": "deepseekv4.1-flash-1017",
+      "blind_label": "Model C",
+      "successful_turns": 100,
+      "successful_chats": 10,
+      "visible_answers": 100,
+      "response_latency_ms": {
+        "n": 100,
+        "mean": 2543.092,
+        "median": 2028.659,
+        "min": 669.14,
+        "max": 13501.22,
+        "p95_nearest_rank": 5805.378,
+        "total": 254309.249
+      },
+      "elapsed_including_retries_ms": {
+        "n": 100,
+        "mean": 3027.278,
+        "median": 2047.184,
+        "min": 669.14,
+        "max": 46030.138,
+        "p95_nearest_rank": 6280.663,
+        "total": 302727.837
+      },
+      "input_tokens": 194616,
+      "output_tokens": 46837,
+      "estimated_sarvam_cost_inr": 5.3007,
+      "response_attempts": 102,
+      "all_http_attempts_including_failed_rows": 102,
+      "failed_request_rows": []
+    },
+    {
+      "model_key": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "blind_label": "Model A",
+      "successful_turns": 100,
+      "successful_chats": 10,
+      "visible_answers": 100,
+      "response_latency_ms": {
+        "n": 100,
+        "mean": 7664.738,
+        "median": 6759.679,
+        "min": 1791.433,
+        "max": 27208.571,
+        "p95_nearest_rank": 15873.126,
+        "total": 766473.849
+      },
+      "elapsed_including_retries_ms": {
+        "n": 100,
+        "mean": 9732.722,
+        "median": 8279.789,
+        "min": 1791.433,
+        "max": 61203.363,
+        "p95_nearest_rank": 19266.859,
+        "total": 973272.162
+      },
+      "input_tokens": 164445,
+      "output_tokens": 20453,
+      "estimated_sarvam_cost_inr": null,
+      "response_attempts": 122,
+      "all_http_attempts_including_failed_rows": 128,
+      "failed_request_rows": [
+        {
+          "mode": "teaching",
+          "context_id": "C3",
+          "turn": 5,
+          "status": 503,
+          "attempts": 3,
+          "elapsed_ms": 32495.514
+        },
+        {
+          "mode": "standard",
+          "context_id": "C1",
+          "turn": 3,
+          "status": 503,
+          "attempts": 3,
+          "elapsed_ms": 36498.586
+        }
+      ]
+    },
+    {
+      "model_key": "glm",
+      "model": "glm5.3-flash",
+      "blind_label": "Model B",
+      "successful_turns": 100,
+      "successful_chats": 10,
+      "visible_answers": 100,
+      "response_latency_ms": {
+        "n": 100,
+        "mean": 2234.403,
+        "median": 2080.919,
+        "min": 563.939,
+        "max": 5137.302,
+        "p95_nearest_rank": 3975.902,
+        "total": 223440.295
+      },
+      "elapsed_including_retries_ms": {
+        "n": 100,
+        "mean": 2234.403,
+        "median": 2080.919,
+        "min": 563.939,
+        "max": 5137.302,
+        "p95_nearest_rank": 3975.902,
+        "total": 223440.295
+      },
+      "input_tokens": 200624,
+      "output_tokens": 31173,
+      "estimated_sarvam_cost_inr": 4.1112,
+      "response_attempts": 100,
+      "all_http_attempts_including_failed_rows": 100,
+      "failed_request_rows": []
+    }
+  ],
+  "by_model_and_mode": [
+    {
+      "model_key": "deepseek",
+      "model": "deepseekv4.1-flash-1017",
+      "blind_label": "Model C",
+      "mode": "standard",
+      "successful_turns": 50,
+      "visible_answers": 50,
+      "response_latency_ms": {
+        "n": 50,
+        "mean": 2115.993,
+        "median": 1779.005,
+        "min": 669.14,
+        "max": 13501.22,
+        "p95_nearest_rank": 3758.312,
+        "total": 105799.638
+      },
+      "elapsed_including_retries_ms": {
+        "n": 50,
+        "mean": 3084.365,
+        "median": 1788.965,
+        "min": 669.14,
+        "max": 46030.138,
+        "p95_nearest_rank": 6280.663,
+        "total": 154218.226
+      },
+      "input_tokens": 79220,
+      "output_tokens": 19374,
+      "estimated_sarvam_cost_inr": 2.1746,
+      "successful_response_attempts": {
+        "1": 48,
+        "2": 2
+      }
+    },
+    {
+      "model_key": "deepseek",
+      "model": "deepseekv4.1-flash-1017",
+      "blind_label": "Model C",
+      "mode": "teaching",
+      "successful_turns": 50,
+      "visible_answers": 50,
+      "response_latency_ms": {
+        "n": 50,
+        "mean": 2970.192,
+        "median": 2339.302,
+        "min": 726.175,
+        "max": 9017.576,
+        "p95_nearest_rank": 6458.326,
+        "total": 148509.611
+      },
+      "elapsed_including_retries_ms": {
+        "n": 50,
+        "mean": 2970.192,
+        "median": 2339.302,
+        "min": 726.175,
+        "max": 9017.576,
+        "p95_nearest_rank": 6458.326,
+        "total": 148509.611
+      },
+      "input_tokens": 115396,
+      "output_tokens": 27463,
+      "estimated_sarvam_cost_inr": 3.126,
+      "successful_response_attempts": {
+        "1": 50
+      }
+    },
+    {
+      "model_key": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "blind_label": "Model A",
+      "mode": "standard",
+      "successful_turns": 50,
+      "visible_answers": 50,
+      "response_latency_ms": {
+        "n": 50,
+        "mean": 8631.129,
+        "median": 8279.789,
+        "min": 1791.433,
+        "max": 27208.571,
+        "p95_nearest_rank": 16073.341,
+        "total": 431556.45
+      },
+      "elapsed_including_retries_ms": {
+        "n": 50,
+        "mean": 10500.158,
+        "median": 8833.395,
+        "min": 1791.433,
+        "max": 61203.363,
+        "p95_nearest_rank": 19657.269,
+        "total": 525007.925
+      },
+      "input_tokens": 73514,
+      "output_tokens": 9127,
+      "estimated_sarvam_cost_inr": null,
+      "successful_response_attempts": {
+        "1": 43,
+        "2": 6,
+        "4": 1
+      }
+    },
+    {
+      "model_key": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "blind_label": "Model A",
+      "mode": "teaching",
+      "successful_turns": 50,
+      "visible_answers": 50,
+      "response_latency_ms": {
+        "n": 50,
+        "mean": 6698.348,
+        "median": 6140.681,
+        "min": 1809.243,
+        "max": 17146.117,
+        "p95_nearest_rank": 12856.968,
+        "total": 334917.399
+      },
+      "elapsed_including_retries_ms": {
+        "n": 50,
+        "mean": 8965.285,
+        "median": 6867.327,
+        "min": 1809.243,
+        "max": 35058.986,
+        "p95_nearest_rank": 19266.859,
+        "total": 448264.237
+      },
+      "input_tokens": 90931,
+      "output_tokens": 11326,
+      "estimated_sarvam_cost_inr": null,
+      "successful_response_attempts": {
+        "1": 38,
+        "2": 11,
+        "3": 1
+      }
+    },
+    {
+      "model_key": "glm",
+      "model": "glm5.3-flash",
+      "blind_label": "Model B",
+      "mode": "standard",
+      "successful_turns": 50,
+      "visible_answers": 50,
+      "response_latency_ms": {
+        "n": 50,
+        "mean": 1861.58,
+        "median": 1780.696,
+        "min": 563.939,
+        "max": 3427.262,
+        "p95_nearest_rank": 2865.297,
+        "total": 93078.989
+      },
+      "elapsed_including_retries_ms": {
+        "n": 50,
+        "mean": 1861.58,
+        "median": 1780.696,
+        "min": 563.939,
+        "max": 3427.262,
+        "p95_nearest_rank": 2865.297,
+        "total": 93078.989
+      },
+      "input_tokens": 90745,
+      "output_tokens": 14181,
+      "estimated_sarvam_cost_inr": 1.8632,
+      "successful_response_attempts": {
+        "1": 50
+      }
+    },
+    {
+      "model_key": "glm",
+      "model": "glm5.3-flash",
+      "blind_label": "Model B",
+      "mode": "teaching",
+      "successful_turns": 50,
+      "visible_answers": 50,
+      "response_latency_ms": {
+        "n": 50,
+        "mean": 2607.226,
+        "median": 2493.828,
+        "min": 1021.59,
+        "max": 5137.302,
+        "p95_nearest_rank": 4808.924,
+        "total": 130361.306
+      },
+      "elapsed_including_retries_ms": {
+        "n": 50,
+        "mean": 2607.226,
+        "median": 2493.828,
+        "min": 1021.59,
+        "max": 5137.302,
+        "p95_nearest_rank": 4808.924,
+        "total": 130361.306
+      },
+      "input_tokens": 109879,
+      "output_tokens": 16992,
+      "estimated_sarvam_cost_inr": 2.248,
+      "successful_response_attempts": {
+        "1": 50
+      }
+    }
+  ],
+  "failure_summary": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "mode": "teaching",
+      "context_id": "C3",
+      "turn": 5,
+      "status": 503,
+      "attempts": 3,
+      "error": "{\"error\": {\"code\": 503, \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\", \"status\": \"UNAVAILABLE\"}}"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "mode": "standard",
+      "context_id": "C1",
+      "turn": 3,
+      "status": 503,
+      "attempts": 3,
+      "error": "{\"error\": {\"code\": 503, \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\", \"status\": \"UNAVAILABLE\"}}"
+    }
+  ],
+  "pricing_note": "Sarvam cost is estimated from reported input/output tokens at public list rates and excludes GST or account-specific pricing. Gemini cost is not estimated here; the user supplied free-tier quota assumptions."
+}

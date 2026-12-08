@@ -30,7 +30,7 @@ services:
         value: siksha-saathi
       - key: STORAGE_PROVIDER
         value: r2
-      - key: EMBEDDING_API_KEY
+      - key: CURIO_API_KEY
         generateValue: true
       - key: AI_PROVIDER_EGRESS_ENABLED
         value: "true"

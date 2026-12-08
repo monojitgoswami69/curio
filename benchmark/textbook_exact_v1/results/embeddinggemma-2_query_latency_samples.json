@@ -1,0 +1,871 @@
+{
+  "summary": {
+    "count": 122,
+    "min": 350.41633399999995,
+    "max": 976.7274580000062,
+    "mean": 649.0651411147546,
+    "median": 651.318999999999,
+    "p95": 725.9187225999956,
+    "request_only_min": 98.88716700000089,
+    "request_only_max": 440.64070800000366,
+    "request_only_mean": 138.91920053278687,
+    "request_only_median": 123.35362499999935
+  },
+  "samples": [
+    {
+      "case_id": "UPV1-C01-01",
+      "latency_ms": 350.41633399999995,
+      "request_ms": 350.15450000000004,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C01-02",
+      "latency_ms": 418.678,
+      "request_ms": 114.54062500000006,
+      "prompt_tokens": 49,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C01-03",
+      "latency_ms": 721.432625,
+      "request_ms": 181.31529200000008,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C01-04",
+      "latency_ms": 594.7683329999998,
+      "request_ms": 123.86254099999982,
+      "prompt_tokens": 30,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C01-05",
+      "latency_ms": 649.9342500000002,
+      "request_ms": 119.61716699999991,
+      "prompt_tokens": 17,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C01-06",
+      "latency_ms": 658.0097089999999,
+      "request_ms": 127.38429099999982,
+      "prompt_tokens": 34,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C02-01",
+      "latency_ms": 946.6546250000004,
+      "request_ms": 421.482084,
+      "prompt_tokens": 29,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C02-02",
+      "latency_ms": 361.8498749999999,
+      "request_ms": 133.6219999999999,
+      "prompt_tokens": 30,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C02-03",
+      "latency_ms": 644.5669579999995,
+      "request_ms": 125.52258400000049,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C02-04",
+      "latency_ms": 659.844208,
+      "request_ms": 131.36391699999984,
+      "prompt_tokens": 27,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C02-05",
+      "latency_ms": 647.1796670000006,
+      "request_ms": 124.02862500000023,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C02-06",
+      "latency_ms": 653.4241660000007,
+      "request_ms": 126.95016700000039,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C03-01",
+      "latency_ms": 672.0972499999993,
+      "request_ms": 144.659250000001,
+      "prompt_tokens": 34,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C03-02",
+      "latency_ms": 610.1966670000003,
+      "request_ms": 104.28404199999974,
+      "prompt_tokens": 21,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C03-03",
+      "latency_ms": 674.0272080000001,
+      "request_ms": 127.04387500000003,
+      "prompt_tokens": 27,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C03-04",
+      "latency_ms": 645.1817920000007,
+      "request_ms": 118.4048329999996,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C03-05",
+      "latency_ms": 710.183584000001,
+      "request_ms": 174.16729199999992,
+      "prompt_tokens": 28,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C03-06",
+      "latency_ms": 588.0757919999998,
+      "request_ms": 112.85345800000002,
+      "prompt_tokens": 28,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C04-01",
+      "latency_ms": 648.2625000000013,
+      "request_ms": 106.61266600000019,
+      "prompt_tokens": 30,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C04-02",
+      "latency_ms": 673.4500000000007,
+      "request_ms": 129.0680420000001,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C04-03",
+      "latency_ms": 644.2037910000007,
+      "request_ms": 119.11333400000146,
+      "prompt_tokens": 33,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C04-04",
+      "latency_ms": 648.3082079999996,
+      "request_ms": 113.96275000000067,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C04-05",
+      "latency_ms": 732.5250830000006,
+      "request_ms": 192.21029200000038,
+      "prompt_tokens": 36,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C04-06",
+      "latency_ms": 577.7972920000014,
+      "request_ms": 115.70825000000085,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C05-01",
+      "latency_ms": 658.8165419999985,
+      "request_ms": 124.75958399999953,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C05-02",
+      "latency_ms": 655.0330000000013,
+      "request_ms": 125.31708299999877,
+      "prompt_tokens": 28,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C05-03",
+      "latency_ms": 651.1208340000003,
+      "request_ms": 122.19245800000067,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C05-04",
+      "latency_ms": 716.6343750000017,
+      "request_ms": 187.6918329999988,
+      "prompt_tokens": 29,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C05-05",
+      "latency_ms": 589.4486249999993,
+      "request_ms": 122.81187500000001,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C05-06",
+      "latency_ms": 633.9495419999998,
+      "request_ms": 102.62112500000242,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C06-01",
+      "latency_ms": 676.9100839999993,
+      "request_ms": 124.78683400000179,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C06-02",
+      "latency_ms": 647.0276249999997,
+      "request_ms": 117.58858399999994,
+      "prompt_tokens": 27,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C06-03",
+      "latency_ms": 674.7955000000019,
+      "request_ms": 141.62887499999854,
+      "prompt_tokens": 29,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C06-04",
+      "latency_ms": 641.7059580000029,
+      "request_ms": 128.7802919999983,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C06-05",
+      "latency_ms": 653.1822090000005,
+      "request_ms": 128.10208299999815,
+      "prompt_tokens": 29,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C06-06",
+      "latency_ms": 645.9755419999987,
+      "request_ms": 119.61783399999959,
+      "prompt_tokens": 29,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C07-01",
+      "latency_ms": 655.5280840000001,
+      "request_ms": 122.84470899999889,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C07-02",
+      "latency_ms": 656.9844170000003,
+      "request_ms": 125.21966699999965,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C07-03",
+      "latency_ms": 662.2302500000003,
+      "request_ms": 132.67933300000223,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C07-04",
+      "latency_ms": 632.0586250000026,
+      "request_ms": 113.76766700000118,
+      "prompt_tokens": 29,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C07-05",
+      "latency_ms": 657.4955839999994,
+      "request_ms": 116.96012499999853,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C07-06",
+      "latency_ms": 664.3327919999997,
+      "request_ms": 126.41687499999676,
+      "prompt_tokens": 28,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C08-01",
+      "latency_ms": 663.8282079999982,
+      "request_ms": 135.43991699999935,
+      "prompt_tokens": 20,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C08-02",
+      "latency_ms": 636.2122499999998,
+      "request_ms": 120.88837499999983,
+      "prompt_tokens": 27,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C08-03",
+      "latency_ms": 658.4147079999987,
+      "request_ms": 124.78000000000122,
+      "prompt_tokens": 31,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C08-05",
+      "latency_ms": 628.872249999997,
+      "request_ms": 100.90650000000068,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C08-06",
+      "latency_ms": 696.9721669999984,
+      "request_ms": 143.16162500000118,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C09-01",
+      "latency_ms": 625.4167079999995,
+      "request_ms": 118.3129170000008,
+      "prompt_tokens": 19,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C09-02",
+      "latency_ms": 649.4654590000017,
+      "request_ms": 114.65987500000097,
+      "prompt_tokens": 29,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C09-03",
+      "latency_ms": 648.7212090000014,
+      "request_ms": 108.94866699999994,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C09-04",
+      "latency_ms": 695.0078749999946,
+      "request_ms": 152.88029199999897,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C09-05",
+      "latency_ms": 640.1615000000049,
+      "request_ms": 138.98695900000035,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C09-06",
+      "latency_ms": 612.4951669999987,
+      "request_ms": 99.54662500000211,
+      "prompt_tokens": 28,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C10-01",
+      "latency_ms": 710.1285000000032,
+      "request_ms": 159.9497910000025,
+      "prompt_tokens": 16,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C10-02",
+      "latency_ms": 835.6567499999983,
+      "request_ms": 346.1491670000001,
+      "prompt_tokens": 21,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C10-03",
+      "latency_ms": 455.8889170000029,
+      "request_ms": 147.4836659999994,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C10-05",
+      "latency_ms": 623.7786669999963,
+      "request_ms": 120.61216699999733,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C10-06",
+      "latency_ms": 659.8649170000001,
+      "request_ms": 125.88816699999938,
+      "prompt_tokens": 29,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C11-01",
+      "latency_ms": 628.4059999999982,
+      "request_ms": 100.52325000000195,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C11-02",
+      "latency_ms": 703.4736669999972,
+      "request_ms": 149.66220899999882,
+      "prompt_tokens": 27,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C11-03",
+      "latency_ms": 636.6269579999937,
+      "request_ms": 131.62125000000202,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C11-04",
+      "latency_ms": 651.5171659999978,
+      "request_ms": 131.06425000000144,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C11-05",
+      "latency_ms": 699.4545000000016,
+      "request_ms": 180.5192090000034,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C11-06",
+      "latency_ms": 626.5305830000045,
+      "request_ms": 152.75537500000524,
+      "prompt_tokens": 28,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C12-01",
+      "latency_ms": 647.2530420000027,
+      "request_ms": 145.80270900000158,
+      "prompt_tokens": 27,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C12-02",
+      "latency_ms": 847.169375,
+      "request_ms": 339.87987500000116,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C12-03",
+      "latency_ms": 497.24545799999476,
+      "request_ms": 183.48337499999445,
+      "prompt_tokens": 20,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C12-04",
+      "latency_ms": 629.0811669999954,
+      "request_ms": 158.29504100000236,
+      "prompt_tokens": 18,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C12-05",
+      "latency_ms": 607.621250000001,
+      "request_ms": 114.34833399999889,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C12-06",
+      "latency_ms": 664.0698750000026,
+      "request_ms": 125.64991600000042,
+      "prompt_tokens": 19,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C13-01",
+      "latency_ms": 627.7548330000045,
+      "request_ms": 98.88716700000089,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C13-02",
+      "latency_ms": 726.1548329999954,
+      "request_ms": 171.84929199999743,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C13-04",
+      "latency_ms": 604.9444169999987,
+      "request_ms": 122.21941600000008,
+      "prompt_tokens": 28,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C13-05",
+      "latency_ms": 650.7467079999998,
+      "request_ms": 120.76874999999632,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C13-06",
+      "latency_ms": 650.9827920000007,
+      "request_ms": 119.95225000000431,
+      "prompt_tokens": 34,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C14-01",
+      "latency_ms": 708.6150419999981,
+      "request_ms": 174.07729199999977,
+      "prompt_tokens": 20,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C14-02",
+      "latency_ms": 584.1034590000049,
+      "request_ms": 107.09266700000342,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C14-03",
+      "latency_ms": 665.4828329999987,
+      "request_ms": 118.41466700000325,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C14-04",
+      "latency_ms": 976.7274580000062,
+      "request_ms": 440.64070800000366,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C14-05",
+      "latency_ms": 399.5040830000036,
+      "request_ms": 187.93674999999865,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C14-06",
+      "latency_ms": 574.1735830000039,
+      "request_ms": 111.67354199999835,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C15-01",
+      "latency_ms": 643.105417000001,
+      "request_ms": 105.10791600000147,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C15-02",
+      "latency_ms": 665.3221669999994,
+      "request_ms": 115.64354100000429,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C15-03",
+      "latency_ms": 653.6324580000041,
+      "request_ms": 116.94645800000103,
+      "prompt_tokens": 27,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C15-04",
+      "latency_ms": 661.6296659999961,
+      "request_ms": 125.0375000000048,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C15-05",
+      "latency_ms": 644.8871250000038,
+      "request_ms": 118.97516600000557,
+      "prompt_tokens": 21,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C15-06",
+      "latency_ms": 646.2231670000023,
+      "request_ms": 113.91816599999771,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C16-01",
+      "latency_ms": 664.6387919999981,
+      "request_ms": 125.5283750000018,
+      "prompt_tokens": 41,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C16-02",
+      "latency_ms": 626.055583000003,
+      "request_ms": 100.07154099999838,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C16-03",
+      "latency_ms": 676.607666999999,
+      "request_ms": 126.3030839999999,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C16-04",
+      "latency_ms": 644.2992919999995,
+      "request_ms": 119.70308299999743,
+      "prompt_tokens": 19,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C16-05",
+      "latency_ms": 643.0013750000044,
+      "request_ms": 110.14966700000173,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C16-06",
+      "latency_ms": 663.2197919999996,
+      "request_ms": 118.78916700000275,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C17-01",
+      "latency_ms": 641.9928339999999,
+      "request_ms": 106.23862499999603,
+      "prompt_tokens": 20,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C17-02",
+      "latency_ms": 657.1654999999978,
+      "request_ms": 109.10258399999861,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C17-03",
+      "latency_ms": 659.5760410000012,
+      "request_ms": 114.9926249999993,
+      "prompt_tokens": 21,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C17-04",
+      "latency_ms": 669.0914999999933,
+      "request_ms": 132.13487499999843,
+      "prompt_tokens": 30,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C17-05",
+      "latency_ms": 637.1084170000004,
+      "request_ms": 116.4000420000022,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C08-04",
+      "latency_ms": 643.7942079999957,
+      "request_ms": 109.78037499999971,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C10-04",
+      "latency_ms": 666.4914589999995,
+      "request_ms": 121.2754579999995,
+      "prompt_tokens": 20,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C13-03",
+      "latency_ms": 635.0897500000059,
+      "request_ms": 105.51179200000149,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-C17-06",
+      "latency_ms": 664.0898750000019,
+      "request_ms": 116.69912499999668,
+      "prompt_tokens": 19,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N01",
+      "latency_ms": 652.3858750000073,
+      "request_ms": 115.13208299999178,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N02",
+      "latency_ms": 667.4597080000098,
+      "request_ms": 132.64912500000037,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N03",
+      "latency_ms": 631.3142080000063,
+      "request_ms": 110.78108300000622,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N04",
+      "latency_ms": 663.1561250000004,
+      "request_ms": 119.59091699999647,
+      "prompt_tokens": 32,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N05",
+      "latency_ms": 668.143833000002,
+      "request_ms": 135.08458299999404,
+      "prompt_tokens": 20,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N06",
+      "latency_ms": 655.5659170000041,
+      "request_ms": 136.45516700000826,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N07",
+      "latency_ms": 630.0452499999949,
+      "request_ms": 111.77537499999346,
+      "prompt_tokens": 26,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N08",
+      "latency_ms": 659.9533340000079,
+      "request_ms": 117.35774999999649,
+      "prompt_tokens": 34,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N09",
+      "latency_ms": 804.2047080000003,
+      "request_ms": 270.9806250000071,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N10",
+      "latency_ms": 524.3271670000098,
+      "request_ms": 141.16274999999234,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N11",
+      "latency_ms": 621.3316249999963,
+      "request_ms": 108.17049999999995,
+      "prompt_tokens": 24,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N12",
+      "latency_ms": 658.0994170000025,
+      "request_ms": 111.76741699999582,
+      "prompt_tokens": 20,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N13",
+      "latency_ms": 669.3514579999942,
+      "request_ms": 126.28633299999592,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N14",
+      "latency_ms": 672.4826250000007,
+      "request_ms": 148.35595799999624,
+      "prompt_tokens": 25,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N15",
+      "latency_ms": 606.2409590000044,
+      "request_ms": 100.26691699999901,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N16",
+      "latency_ms": 671.9933749999996,
+      "request_ms": 117.78924999998708,
+      "prompt_tokens": 21,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N17",
+      "latency_ms": 633.220792000003,
+      "request_ms": 100.0652500000001,
+      "prompt_tokens": 22,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N18",
+      "latency_ms": 705.2720410000006,
+      "request_ms": 150.7210420000007,
+      "prompt_tokens": 23,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N19",
+      "latency_ms": 622.2924170000113,
+      "request_ms": 121.58020799999747,
+      "prompt_tokens": 30,
+      "attempts": 1
+    },
+    {
+      "case_id": "UPV1-N20",
+      "latency_ms": 709.2624579999978,
+      "request_ms": 176.4302500000099,
+      "prompt_tokens": 22,
+      "attempts": 1
+    }
+  ],
+  "latency_definition": "Recorded elapsed_ms is the per-query scheduled-loop wall time and includes client-side waiting to maintain the configured 0.65-second minimum interval between request starts, plus the HTTP request and any retry/backoff. request_only_ms is the HTTP attempt duration and excludes client pacing and retry/backoff. API request duration includes internet/network and Sarvam service time; it excludes application retrieval, database, and LLM response generation."
+}

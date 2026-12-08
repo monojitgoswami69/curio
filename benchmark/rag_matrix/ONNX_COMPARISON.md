@@ -1,5 +1,7 @@
 # Local PyTorch vs ONNX embedding comparison
 
+> Historical comparison. The standalone implementation used for these measurements is archived under [`../legacy_embedding_service/`](../legacy_embedding_service/); the current production backend is `optimized-worker/`.
+
 **Run date:** 6 December 2026
 **Purpose:** Check whether an ONNX Runtime embedding worker can reduce Curio's embedding-service memory use without harming this project's hybrid retrieval quality, and measure one dynamic INT8 variant.
 
@@ -34,7 +36,7 @@ This conclusion applies to **this dynamic-INT8 conversion**, not every possible 
 
 ## Speed and memory
 
-The test used a 512 MiB container cap and an internal embedding batch size of 4, matching `embedding-service/.env.example`. Docker memory was sampled repeatedly through each full ingestion and retrieval run; the recorded series contain 185 ONNX O4, 101 INT8, and 430 PyTorch samples, roughly every 2–3 seconds. These are sampled peaks and can miss short spikes.
+The test used a 512 MiB container cap and an internal embedding batch size of 4, matching `../legacy_embedding_service/.env.example`. Docker memory was sampled repeatedly through each full ingestion and retrieval run; the recorded series contain 185 ONNX O4, 101 INT8, and 430 PyTorch samples, roughly every 2–3 seconds. These are sampled peaks and can miss short spikes.
 
 | Runtime | Ingest 15,336 chunks | Throughput | Mean encode time per 64-text request | First-seen retrieval latency for 277 unique question strings (mean / median / p95) |
 |---|---:|---:|---:|---:|

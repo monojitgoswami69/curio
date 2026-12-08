@@ -49,7 +49,7 @@ os.environ["CHUNK_OVERLAP"] = "48"
 os.environ["CHUNK_OVERLAP"] = "100"
 os.environ["DATABASE_URL"] = "postgresql://benchmark.invalid/never_used"
 
-sys.path.insert(0, str(ROOT / "embedding-service"))
+sys.path.insert(0, str(ROOT / "benchmark" / "legacy_embedding_service"))
 sys.path.insert(0, str(ROOT / "optimized-worker"))
 
 

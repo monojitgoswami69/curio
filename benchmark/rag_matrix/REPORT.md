@@ -1,5 +1,7 @@
 # Curio RAG configuration benchmark
 
+> Historical benchmark report. The standalone service used for these runs is archived under [`../legacy_embedding_service/`](../legacy_embedding_service/); it is not part of Curio's current runtime.
+
 **Run date:** 5 December 2026 UTC
 **Report prepared:** 6 December 2026 (Asia/Kolkata)
 **Purpose:** Compare the current multilingual embedding model with a smaller English embedding model, both with and without the current cross-encoder reranker. Measure retrieval quality, query/ingestion latency, and embedding-service container memory under an isolated Docker workload.
