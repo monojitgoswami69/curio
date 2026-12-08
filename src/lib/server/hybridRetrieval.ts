@@ -18,6 +18,7 @@ export interface RetrievalScope {
   module?: string;
   fileName?: string;
   documentId?: string;
+  chapterId?: string;
 }
 
 /**
@@ -237,6 +238,11 @@ export function buildScopeClause(scope: RetrievalScope, paramOffset: number = 0)
   if (scope.documentId) {
     where += ` AND c.document_id = $${pIdx}`;
     params.push(scope.documentId);
+    pIdx++;
+  }
+  if (scope.chapterId) {
+    where += ` AND c.chapter_id = $${pIdx}`;
+    params.push(scope.chapterId);
     pIdx++;
   }
 

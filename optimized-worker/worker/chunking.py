@@ -12,6 +12,7 @@ from typing import Optional
 
 from tokenizers import Tokenizer
 
+from .chapters import DetectedChapter, chapter_for_page
 from .pipeline import ExtractionResult
 
 MIN_TEXT_CHUNK_CHARS = 21  # Existing rule accepts chunks longer than 20 characters.
@@ -60,6 +61,8 @@ class DocumentChunk:
     section: str = "General"
     subject: str = "General"
     module: str = "General"
+    chapter_index: Optional[int] = None
+    chapter_title: Optional[str] = None
 
 
 def _split_paragraphs(text: str) -> list[tuple[str, int]]:
@@ -181,6 +184,7 @@ def chunk_extracted_document(
     chunk_size: int = 320,
     chunk_overlap: int = 48,
     tokenizer_name: str = "intfloat/e5-small-v2",
+    chapters: Optional[list[DetectedChapter]] = None,
 ) -> list[DocumentChunk]:
     """Chunk page-local source groups by E5 token count and retain offsets.
 
@@ -205,6 +209,8 @@ def chunk_extracted_document(
         page_offset: int = 0,
         chunk_type: str = "text",
         sentence_aware: bool = False,
+        chapter_index: Optional[int] = None,
+        chapter_title: Optional[str] = None,
     ) -> None:
         encoding = tokenizer.encode(text, add_special_tokens=False)
         offsets = encoding.offsets
@@ -235,6 +241,8 @@ def chunk_extracted_document(
                     "chunk_type": chunk_type,
                     "char_start": page_offset + char_start,
                     "char_end": page_offset + char_end,
+                    "chapter_index": chapter_index,
+                    "chapter_title": chapter_title,
                 })
             if token_end >= len(encoding.ids):
                 break
@@ -248,6 +256,9 @@ def chunk_extracted_document(
         leading_offset = len(page_source_text) - len(page_source_text.lstrip())
         if not page_text:
             continue
+        chapter = chapter_for_page(chapters or [], page.page_number)
+        chapter_index = chapter.chapter_index if chapter else None
+        chapter_title = chapter.title if chapter else None
 
         if page.is_image:
             # OCR pages use the same token budget and overlap while retaining
@@ -258,6 +269,8 @@ def chunk_extracted_document(
                 f"{page.page_number}:img",
                 page_offset=leading_offset,
                 chunk_type="image",
+                chapter_index=chapter_index,
+                chapter_title=chapter_title,
             )
             continue
 
@@ -271,6 +284,8 @@ def chunk_extracted_document(
                 paragraph_id,
                 group_start,
                 sentence_aware=sentence_aware,
+                chapter_index=chapter_index,
+                chapter_title=chapter_title,
             )
 
     # Fallback: if no chunks from page-level, chunk the full text
@@ -297,6 +312,8 @@ def chunk_extracted_document(
             section=section or "General",
             subject=subject or "General",
             module=module or "General",
+            chapter_index=c.get("chapter_index"),
+            chapter_title=c.get("chapter_title"),
         )
         for idx, c in enumerate(raw_chunks)
     ]

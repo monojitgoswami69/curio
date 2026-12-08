@@ -30,6 +30,7 @@ const nextConfig = {
       '/api/v1/admin/jobs/:path*',
       '/api/v1/documents/:documentId',
       '/api/v1/documents/:documentId/reindex',
+      '/api/v1/documents/:documentId/chapters',
       '/api/v1/documents/:documentId/status',
       '/api/v1/documents/:documentId/progress/stream',
       '/api/v1/documents/:documentId/content',

@@ -3,6 +3,7 @@ import { getAuthUser, requireRole } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { validateUploadTarget } from '@/lib/server/analyticsScope';
 import { logAudit } from '@/lib/server/audit';
+import { assignmentIsOpen, assignmentResultsReleased, validResultRelease } from '@/lib/server/assignmentSchedule';
 
 const ALLOWED = ['A', 'B', 'C', 'D'];
 
@@ -22,6 +23,8 @@ function sanitizeQuestions(input: any): any[] | null {
       })),
       correct_option: String(q.correct_option).toUpperCase(),
       explanation: String(q.explanation || ''),
+      ...(Array.isArray(q.source_chunk_ids) ? { source_chunk_ids: q.source_chunk_ids.map(String) } : {}),
+      ...(typeof q.supporting_evidence === 'string' ? { supporting_evidence: q.supporting_evidence.slice(0, 1000) } : {}),
     });
   }
   return out;
@@ -46,13 +49,14 @@ export async function GET(req: NextRequest) {
       }
       const p = profile.rows[0] as any;
       const res = await query(
-        `SELECT a.id, a.title, a.description, a.subject, a.num_questions, a.due_at, a.created_at,
+        `SELECT a.id, a.title, a.description, a.subject, a.num_questions, a.opens_at, a.due_at,
+                a.result_release, a.results_released_at, a.status, a.created_at,
                 u.display_name AS creator_name,
                 (SELECT COUNT(*)::int FROM assignment_submissions s WHERE s.assignment_id = a.id AND s.user_id = $1) AS my_submissions,
                 (SELECT percentage FROM assignment_submissions s WHERE s.assignment_id = a.id AND s.user_id = $1) AS my_percentage
          FROM assignments a
          JOIN dashboard_users u ON u.id = a.created_by
-         WHERE a.status = 'active'
+         WHERE a.status IN ('active', 'closed')
            AND (LOWER(a.stream) = LOWER($2) OR a.stream = 'General')
            AND (a.semester = $3 OR a.semester = 'General')
            AND (LOWER(a.section) = LOWER($4) OR a.section = 'General')
@@ -64,8 +68,13 @@ export async function GET(req: NextRequest) {
         assignments: res.rows.map((r: any) => ({
           ...r,
           taken: r.my_submissions > 0,
-          my_percentage: r.my_percentage,
+          results_released: r.my_submissions > 0 && assignmentResultsReleased(r),
+          my_percentage: r.my_submissions > 0 && assignmentResultsReleased(r) ? r.my_percentage : null,
+          closes_at: r.due_at ? new Date(r.due_at).toISOString() : null,
+          is_open: assignmentIsOpen(r),
+          is_upcoming: r.status === 'active' && r.opens_at && new Date(r.opens_at).getTime() > Date.now(),
           due_at: r.due_at ? new Date(r.due_at).toISOString() : null,
+          opens_at: r.opens_at ? new Date(r.opens_at).toISOString() : null,
           created_at: r.created_at ? new Date(r.created_at).toISOString() : null,
         })),
       });
@@ -80,7 +89,7 @@ export async function GET(req: NextRequest) {
     const params = user.role === 'admin' ? [] : [user.uid];
     const res = await query(
       `SELECT a.id, a.title, a.description, a.subject, a.stream, a.semester, a.section,
-              a.num_questions, a.due_at, a.status, a.created_at,
+              a.num_questions, a.opens_at, a.due_at, a.result_release, a.results_released_at, a.status, a.created_at,
               (SELECT COUNT(*)::int FROM assignment_submissions s WHERE s.assignment_id = a.id) AS submission_count,
               (SELECT COALESCE(ROUND(AVG(s.percentage)), 0)::int FROM assignment_submissions s WHERE s.assignment_id = a.id) AS avg_percentage
        FROM assignments a
@@ -94,6 +103,9 @@ export async function GET(req: NextRequest) {
       assignments: res.rows.map((r: any) => ({
         ...r,
         due_at: r.due_at ? new Date(r.due_at).toISOString() : null,
+        closes_at: r.due_at ? new Date(r.due_at).toISOString() : null,
+        opens_at: r.opens_at ? new Date(r.opens_at).toISOString() : null,
+        results_released: assignmentResultsReleased(r),
         created_at: r.created_at ? new Date(r.created_at).toISOString() : null,
       })),
     });
@@ -111,12 +123,18 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { title, description, subject, stream, semester, section, questions, due_at } = body;
+    const { title, description, subject, stream, semester, section, questions } = body;
+    const opens_at = body.opens_at ?? null;
+    const closes_at = body.closes_at ?? body.due_at ?? null;
+    const result_release = body.result_release ?? 'immediate';
     if (!title || !subject || !stream || !semester || !section) {
       return NextResponse.json(
         { detail: 'title, subject, stream, semester, and section are required' },
         { status: 400 }
       );
+    }
+    if (!validResultRelease(result_release)) {
+      return NextResponse.json({ detail: 'result_release must be immediate, after_close, or manual' }, { status: 400 });
     }
 
     // Targeting a class is upload-equivalent: same scope validation
@@ -133,18 +151,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let due: string | null = null;
-    if (due_at) {
-      const d = new Date(due_at);
-      if (isNaN(d.getTime())) {
-        return NextResponse.json({ detail: 'Invalid due_at' }, { status: 400 });
-      }
-      due = d.toISOString();
+    const parseScheduleDate = (value: unknown, label: string): string | null => {
+      if (value == null || value === '') return null;
+      const d = new Date(String(value));
+      if (isNaN(d.getTime())) throw new Error(`Invalid ${label}`);
+      return d.toISOString();
+    };
+    let opens: string | null;
+    let closes: string | null;
+    try {
+      opens = parseScheduleDate(opens_at, 'opens_at');
+      closes = parseScheduleDate(closes_at, 'closes_at');
+    } catch (error: any) {
+      return NextResponse.json({ detail: error.message }, { status: 400 });
+    }
+    if (opens && closes && new Date(opens).getTime() >= new Date(closes).getTime()) {
+      return NextResponse.json({ detail: 'The closing time must be after the opening time.' }, { status: 400 });
     }
 
     const res = await query(
-      `INSERT INTO assignments (created_by, title, description, subject, stream, semester, section, questions, num_questions, due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `INSERT INTO assignments (created_by, title, description, subject, stream, semester, section, questions, num_questions, opens_at, due_at, result_release)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING id, title, num_questions;`,
       [
         user.uid,
@@ -156,7 +183,9 @@ export async function POST(req: NextRequest) {
         section,
         JSON.stringify(clean),
         clean.length,
-        due,
+        opens,
+        closes,
+        result_release,
       ]
     );
 
@@ -188,7 +217,7 @@ export async function POST(req: NextRequest) {
            AND (section = $5 OR section = 'General');`,
         [
           `New assignment: ${res.rows[0].title}`,
-          `${subject} · ${clean.length} questions${due ? ` · due ${new Date(due).toLocaleDateString()}` : ''}`,
+          `${subject} · ${clean.length} questions${closes ? ` · closes ${new Date(closes).toLocaleDateString()}` : ''}`,
           stream,
           semester,
           section,

@@ -89,9 +89,12 @@ export default function ExamPreparationPage() {
       const quizData = await api.quiz.generate(
         selectedSubject === 'All Subjects' ? 'Comprehensive Assessment' : selectedSubject,
         questionCount,
-        selectedFile
-          ? { document_id: selectedFile.document_id, file_name: selectedFile.file_name }
-          : undefined
+        {
+          all_subjects: selectedSubject === 'All Subjects',
+          ...(selectedFile
+            ? { document_id: selectedFile.document_id, file_name: selectedFile.file_name }
+            : {}),
+        }
       );
 
       sessionStorage.setItem('currentQuiz', JSON.stringify(quizData));
@@ -279,27 +282,50 @@ export default function ExamPreparationPage() {
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-bold text-slate-800 font-headline">Assigned Assessments</h2>
               <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                {assignments.filter((a) => !a.taken).length} pending
+                {assignments.filter((a) => !a.taken && (a.is_open || a.is_upcoming)).length} pending
               </span>
             </div>
             <div className="space-y-2">
-              {assignments.slice(0, 5).map((a: any) => (
+              {assignments.map((a: any) => (
                 <div key={a.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors">
                   <div className="min-w-0">
                     <div className="font-bold text-[14px] text-slate-900 truncate">{a.title}</div>
                     <div className="text-[12px] text-slate-500">
                       {a.subject} · {a.num_questions} questions · by {a.creator_name || 'Faculty'}
-                      {a.due_at ? ` · due ${new Date(a.due_at).toLocaleDateString()}` : ''}
+                      {a.opens_at ? ` · opens ${new Date(a.opens_at).toLocaleString()}` : ''}
+                      {(a.closes_at || a.due_at) ? ` · closes ${new Date(a.closes_at || a.due_at).toLocaleString()}` : ''}
                     </div>
                   </div>
                   {a.taken ? (
                     <div className="text-right shrink-0">
-                      <div className={`text-[16px] font-black ${a.my_percentage >= 50 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                        {a.my_percentage}%
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-bold uppercase">Done</div>
+                      {a.my_percentage != null ? (
+                        <>
+                          <div className={`text-[16px] font-black ${a.my_percentage >= 50 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                            {a.my_percentage}%
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const detail = await api.assignments.get(a.id);
+                                setTakingAssignment(detail);
+                              } catch (err: any) {
+                                showError(err.message || 'Failed to load results');
+                              }
+                            }}
+                            className="text-[10px] text-indigo-600 font-bold uppercase hover:underline cursor-pointer"
+                          >
+                            Review results
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[12px] font-bold text-slate-700">Submitted</div>
+                          <div className="text-[10px] text-slate-400 font-bold uppercase">Results pending</div>
+                        </>
+                      )}
                     </div>
-                  ) : (
+                  ) : a.is_open ? (
                     <button
                       type="button"
                       onClick={async () => {
@@ -314,6 +340,11 @@ export default function ExamPreparationPage() {
                     >
                       Take Assessment
                     </button>
+                  ) : (
+                    <div className="text-right shrink-0">
+                      <div className="text-[12px] font-bold text-slate-500">{a.is_upcoming ? 'Not open yet' : 'Closed'}</div>
+                      {a.is_upcoming && a.opens_at && <div className="text-[10px] text-slate-400">{new Date(a.opens_at).toLocaleString()}</div>}
+                    </div>
                   )}
                 </div>
               ))}
@@ -610,7 +641,14 @@ function AssignmentTakeModal({
 }) {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<any>(() => detail.my_submission ? {
+    results_released: Boolean(detail.my_submission.results_released),
+    score: detail.my_submission.score,
+    percentage: detail.my_submission.percentage,
+    total_questions: detail.assignment.num_questions,
+    review_questions: detail.my_submission.results_released ? detail.questions : [],
+    review_answers: detail.my_submission.answers || {},
+  } : null);
   const [error, setError] = useState<string | null>(null);
   const questions: any[] = detail.questions || [];
 
@@ -620,6 +658,18 @@ function AssignmentTakeModal({
     try {
       const res = await api.assignments.submit(detail.assignment.id, answers);
       setResult(res);
+      if (res.results_released) {
+        try {
+          const review = await api.assignments.get(detail.assignment.id);
+          setResult({
+            ...res,
+            review_questions: review.questions,
+            review_answers: review.my_submission?.answers || answers,
+          });
+        } catch {
+          // Keep the score response visible even if loading the answer review fails.
+        }
+      }
       onSubmitted();
     } catch (err: any) {
       setError(err.message || 'Submission failed');
@@ -645,20 +695,53 @@ function AssignmentTakeModal({
         </div>
 
         {result ? (
-          <div className="p-10 text-center">
-            <div className={`text-5xl font-black mb-2 ${result.percentage >= 50 ? 'text-emerald-600' : 'text-amber-600'}`}>
-              {result.percentage}%
+          <div className="flex-1 overflow-y-auto p-6">
+            <div className="text-center">
+              {result.results_released ? (
+                <>
+                  <div className={`text-5xl font-black mb-2 ${result.percentage >= 50 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                    {result.percentage}%
+                  </div>
+                  <p className="text-slate-600 mb-1">You scored {result.score} out of {result.total_questions}</p>
+                  {result.message && <p className="text-xs text-slate-400 mb-6">{result.message}</p>}
+                </>
+              ) : (
+                <>
+                  <div className="text-2xl font-black text-emerald-600 mb-2">Submitted</div>
+                  <p className="text-slate-600 mb-1">Your answers are saved.</p>
+                  <p className="text-xs text-slate-400 mb-6">Your instructor will release the score and answer review according to the assessment settings.</p>
+                </>
+              )}
             </div>
-            <p className="text-slate-600 mb-1">
-              You scored {result.score} out of {result.total_questions}
-            </p>
-            <p className="text-xs text-slate-400 mb-6">{result.message}</p>
-            <button
-              onClick={onClose}
-              className="px-6 py-2.5 bg-[#0d47a1] text-white rounded-xl text-sm font-bold hover:bg-blue-800 transition-colors cursor-pointer"
-            >
-              Done
-            </button>
+            {result.results_released && Array.isArray(result.review_questions) && result.review_questions.length > 0 && (
+              <div className="space-y-4 max-w-2xl mx-auto mb-6">
+                {result.review_questions.map((q: any, index: number) => (
+                  <div key={q.id} className="border border-slate-200 rounded-xl p-4">
+                    <p className="text-sm font-bold text-slate-800 mb-2">{index + 1}. {q.question}</p>
+                    <div className="space-y-1">
+                      {q.options.map((option: any) => {
+                        const correct = option.label === q.correct_option;
+                        const chosen = result.review_answers?.[q.id] === option.label;
+                        return (
+                          <div key={option.label} className={`px-3 py-2 rounded-lg text-xs border ${correct ? 'bg-emerald-50 border-emerald-200 text-emerald-800 font-semibold' : chosen ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-white border-slate-100 text-slate-600'}`}>
+                            {option.label}. {option.text}{correct ? ' · Correct answer' : chosen ? ' · Your answer' : ''}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {q.explanation && <p className="mt-2 text-xs text-slate-600">{q.explanation}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="text-center">
+              <button
+                onClick={onClose}
+                className="px-6 py-2.5 bg-[#0d47a1] text-white rounded-xl text-sm font-bold hover:bg-blue-800 transition-colors cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
           </div>
         ) : (
           <>

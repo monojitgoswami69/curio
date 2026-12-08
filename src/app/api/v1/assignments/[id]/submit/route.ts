@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query, getDbPool } from '@/lib/server/db';
 import { updateMastery } from '@/lib/server/mastery';
+import { assignmentIsOpen, assignmentResultsReleased } from '@/lib/server/assignmentSchedule';
 
 /**
  * Student submits an assignment attempt. Server-side grading against the
@@ -27,7 +28,8 @@ export async function POST(
     }
 
     const aRes = await query(
-      `SELECT a.id, a.questions, a.subject, a.status, a.stream, a.semester, a.section, a.due_at
+      `SELECT a.id, a.questions, a.subject, a.status, a.stream, a.semester, a.section,
+              a.opens_at, a.due_at, a.result_release, a.results_released_at
        FROM assignments a WHERE a.id = $1;`,
       [id]
     );
@@ -35,14 +37,11 @@ export async function POST(
       return NextResponse.json({ detail: 'Assignment not found' }, { status: 404 });
     }
     const assignment = aRes.rows[0] as any;
-    if (assignment.status !== 'active') {
-      return NextResponse.json({ detail: 'This assignment is closed.' }, { status: 409 });
-    }
-    // Deadline enforcement: late submissions are rejected outright.
-    if (assignment.due_at && new Date(assignment.due_at).getTime() < Date.now()) {
+    if (!assignmentIsOpen(assignment)) {
+      const notOpen = assignment.status === 'active' && assignment.opens_at && new Date(assignment.opens_at).getTime() > Date.now();
       return NextResponse.json(
-        { detail: `The deadline for this assignment passed on ${new Date(assignment.due_at).toLocaleString()}.` },
-        { status: 403 }
+        { detail: notOpen ? `This assessment opens on ${new Date(assignment.opens_at).toLocaleString()}.` : 'This assessment is closed.' },
+        { status: 409 }
       );
     }
 
@@ -62,12 +61,19 @@ export async function POST(
     if (!Array.isArray(questions) || questions.length === 0) {
       return NextResponse.json({ detail: 'Assignment has no questions' }, { status: 400 });
     }
+    const allowedIds = new Set(questions.map((q: any) => String(q.id)));
+    if (Object.keys(answers).some((key) => !allowedIds.has(String(key)) || !['A', 'B', 'C', 'D'].includes(String(answers[key]).toUpperCase()))) {
+      return NextResponse.json({ detail: 'Answers contain an invalid question or option.' }, { status: 400 });
+    }
+    const normalizedAnswers = Object.fromEntries(
+      Object.entries(answers).map(([questionId, option]) => [questionId, String(option).toUpperCase()])
+    );
 
     let score = 0;
     const outcomes: Array<{ subject: string; outcome: 'correct' | 'incorrect' }> = [];
     for (const q of questions) {
-      if (!answers[q.id]) continue;
-      const correct = answers[q.id] === q.correct_option;
+      if (!normalizedAnswers[q.id]) continue;
+      const correct = normalizedAnswers[q.id] === q.correct_option;
       if (correct) score += 1;
       outcomes.push({ subject: assignment.subject, outcome: correct ? 'correct' : 'incorrect' });
     }
@@ -80,12 +86,21 @@ export async function POST(
     let submittedAt: Date;
     try {
       await client.query('BEGIN');
+      const currentAssignment = await client.query(
+        'SELECT status, opens_at, due_at, result_release, results_released_at FROM assignments WHERE id = $1 FOR UPDATE;',
+        [id]
+      );
+      if (currentAssignment.rowCount === 0 || !assignmentIsOpen(currentAssignment.rows[0])) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ detail: 'This assessment is closed.' }, { status: 409 });
+      }
+      Object.assign(assignment, currentAssignment.rows[0]);
       const ins = await client.query(
         `INSERT INTO assignment_submissions (assignment_id, user_id, answers, score, percentage)
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (assignment_id, user_id) DO NOTHING
          RETURNING submitted_at;`,
-        [id, user.uid, JSON.stringify(answers), score, percentage]
+        [id, user.uid, JSON.stringify(normalizedAnswers), score, percentage]
       );
       if (ins.rowCount === 0) {
         await client.query('ROLLBACK');
@@ -105,13 +120,17 @@ export async function POST(
       for (const o of outcomes) await updateMastery(user.uid, o.subject, o.outcome);
     } catch {}
 
+    const resultsReleased = assignmentResultsReleased(assignment);
     return NextResponse.json({
       assignment_id: id,
-      score,
+      score: resultsReleased ? score : null,
       total_questions: total,
-      percentage,
+      percentage: resultsReleased ? percentage : null,
+      results_released: resultsReleased,
       submitted_at: new Date(submittedAt).toISOString(),
-      message: `Scored ${score}/${total} (${percentage}%)`,
+      message: resultsReleased
+        ? `Scored ${score}/${total} (${percentage}%)`
+        : 'Your answers were submitted. Results will be available according to your instructor’s release setting.',
     });
   } catch (err: any) {
     console.error('Assignment submit error:', err);

@@ -11,6 +11,7 @@ import { useStudentAuth } from '@/context/StudentAuthContext';
 function ChatContent() {
   const searchParams = useSearchParams();
   const documentId = searchParams?.get('document_id') || undefined;
+  const chapterId = searchParams?.get('chapter_id') || undefined;
 
   const { user, profile } = useStudentAuth();
   const { chats, currentChatId, isStreaming, handleSendMessage, handleRegenerate, loadOlderMessages } = useChat();
@@ -39,10 +40,12 @@ function ChatContent() {
             subject: filter?.subject,
             file_name: filter?.file_name,
             module: filter?.module,
+            chapter_id: filter?.chapter_id,
           })
         }
         isStreaming={isStreaming}
         presetDocumentId={documentId}
+        presetChapterId={chapterId}
       />
     </div>
   );

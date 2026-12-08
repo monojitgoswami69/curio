@@ -390,6 +390,27 @@ async def _check_read_access(user: dict[str, Any], document_id: str) -> bool:
     return True
 
 
+@router.get("/documents/{document_id}/chapters")
+async def document_chapters(document_id: str, user: dict = Depends(require_current_user)):
+    doc = await _get_document(document_id)
+    if not doc:
+        return _err("Document not found", 404)
+    if not await _check_read_access(user, document_id):
+        return _err("Access denied for this material.", 403)
+    rows = await db.query(
+        """SELECT dc.id, dc.chapter_index, dc.title, dc.start_page, dc.end_page,
+                  dc.detection_method,
+                  COUNT(c.id)::int AS chunk_count
+           FROM document_chapters dc
+           LEFT JOIN document_chunks c ON c.chapter_id = dc.id
+           WHERE dc.document_id = %s
+           GROUP BY dc.id
+           ORDER BY dc.chapter_index ASC;""",
+        (document_id,),
+    )
+    return {"document_id": document_id, "chapters": rows, "total": len(rows)}
+
+
 @router.get("/documents/{document_id}/status")
 async def document_status(document_id: str, user: dict = Depends(require_current_user)):
     doc = await _get_document(document_id)

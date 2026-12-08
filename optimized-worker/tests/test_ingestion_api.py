@@ -5,7 +5,7 @@ import json
 import unittest
 import uuid
 from contextlib import asynccontextmanager
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from starlette.requests import Request
 
@@ -36,6 +36,16 @@ def json_request(payload, path="/api/v1/ingest"):
 
 
 class IngestionApiTests(unittest.IsolatedAsyncioTestCase):
+    async def test_chapter_listing_is_document_scoped_and_returns_ranges(self):
+        chapter = {"id": "chapter-1", "chapter_index": 1, "title": "Vectors", "start_page": 10, "end_page": 19, "chunk_count": 12}
+        with patch.object(ingestion, "_get_document", new=AsyncMock(return_value={"id": "doc-1"})), \
+             patch.object(ingestion, "_check_read_access", new=AsyncMock(return_value=True)), \
+             patch.object(ingestion.db, "query", new=AsyncMock(return_value=[chapter])) as db:
+            result = await ingestion.document_chapters("doc-1", {"uid": "student-1", "role": "student", "scope": "student"})
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["chapters"][0]["start_page"], 10)
+        self.assertIn("GROUP BY dc.id", db.await_args.args[0])
+
     async def test_ingest_creates_document_and_job_in_one_transaction(self):
         calls = []
         document_id = uuid.uuid4()

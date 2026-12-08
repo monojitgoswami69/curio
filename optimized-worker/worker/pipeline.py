@@ -27,6 +27,7 @@ class ExtractionResult:
     full_text: str
     pages: list[ExtractedPage] = field(default_factory=list)
     timings: dict = field(default_factory=dict)
+    outline: list[dict] = field(default_factory=list)
 
 
 async def extract_pdf(buffer: bytes) -> ExtractionResult:
@@ -42,10 +43,22 @@ async def extract_pdf(buffer: bytes) -> ExtractionResult:
 
     pages: list[ExtractedPage] = []
     timings = {}
+    outline: list[dict] = []
 
     t0 = time.perf_counter()
     try:
         doc = fitz.open(stream=buffer, filetype="pdf")
+        try:
+            outline = [
+                {"level": int(level), "title": str(title), "page": int(page)}
+                for level, title, page, *_ in doc.get_toc()
+                if int(page) > 0
+            ]
+        except Exception:
+            # Some malformed PDFs expose an unreadable outline while their
+            # page text remains extractable. Text heading detection is the
+            # fallback in worker.chapters.
+            outline = []
         timings["pdf_open_s"] = round(time.perf_counter() - t0, 4)
 
         ocr_count = 0
@@ -88,7 +101,7 @@ async def extract_pdf(buffer: bytes) -> ExtractionResult:
     if not pages:
         pages = [ExtractedPage(page_number=1, text=full_text)]
 
-    return ExtractionResult(full_text=full_text, pages=pages, timings=timings)
+    return ExtractionResult(full_text=full_text, pages=pages, timings=timings, outline=outline)
 
 
 async def extract_docx(buffer: bytes) -> ExtractionResult:

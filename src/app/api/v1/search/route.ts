@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
       section: reqSection,
       file_name: reqFileName,
       document_id: reqDocId,
+      chapter_id: reqChapterId,
       top_k = 10,
     } = body;
 
@@ -37,6 +38,9 @@ export async function POST(req: NextRequest) {
     }
     if (queryText.length > 8000) {
       return NextResponse.json({ detail: 'Query is too long (max 8000 characters).' }, { status: 400 });
+    }
+    if (reqChapterId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reqChapterId)) {
+      return NextResponse.json({ detail: 'Invalid chapter selection.' }, { status: 400 });
     }
 
     const topK = Math.min(Math.max(Number(top_k) || 10, 1), 50);
@@ -92,6 +96,7 @@ export async function POST(req: NextRequest) {
         subject: reqSubject && reqSubject !== 'All Subjects' ? reqSubject : undefined,
         fileName: reqFileName || undefined,
         documentId: reqDocId || undefined,
+        chapterId: reqChapterId || undefined,
       },
       vectorLimit: 25,
       keywordLimit: 15,

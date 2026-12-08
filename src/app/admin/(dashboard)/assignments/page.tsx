@@ -1,10 +1,22 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { api, AssignmentQuestion, AssignmentSummary } from '@/lib/client/api';
+import { api, AssignmentQuestion, AssignmentResultRelease, AssignmentSummary } from '@/lib/client/api';
 import { useToast } from '@/context/ToastContext';
 import { useAdminAuth } from '@/context/AdminAuthContext';
-import { ClipboardList, Plus, RefreshCw, X, Sparkles, BarChart3, Loader2, Trash2 } from 'lucide-react';
+import { ClipboardList, Plus, RefreshCw, X, Sparkles, BarChart3, Loader2, Trash2, Check, RotateCcw } from 'lucide-react';
+
+type ReviewCandidate = AssignmentQuestion & { candidate_key: string; keep: boolean };
+
+function localDateTimeToIso(value: string): string | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
+}
+
+function normalizeQuestion(text: string): string {
+  return text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
 
 const SEMS = ['1', '2', '3', '4', '5', '6', '7', '8'];
 
@@ -19,7 +31,18 @@ export default function AssignmentsPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{
+    title: string;
+    description: string;
+    subject: string;
+    stream: string;
+    semester: string;
+    section: string;
+    num_questions: number;
+    opens_at: string;
+    closes_at: string;
+    result_release: AssignmentResultRelease;
+  }>({
     title: '',
     description: '',
     subject: '',
@@ -27,9 +50,11 @@ export default function AssignmentsPage() {
     semester: '1',
     section: '',
     num_questions: 10,
-    due_at: '',
+    opens_at: '',
+    closes_at: '',
+    result_release: 'immediate',
   });
-  const [generatedQuestions, setGeneratedQuestions] = useState<AssignmentQuestion[]>([]);
+  const [generatedQuestions, setGeneratedQuestions] = useState<ReviewCandidate[]>([]);
 
   // Curriculum for dropdowns
   const [curriculum, setCurriculum] = useState<Record<string, Record<string, string[]>>>({});
@@ -71,22 +96,26 @@ export default function AssignmentsPage() {
 
   const streams = Object.keys(curriculum);
   const semesters = Object.keys(curriculum[form.stream] || {});
-  const sections =
-    curriculumSections[form.stream.toLowerCase()]?.[form.semester] ||
-    curriculumSections[form.stream.toLowerCase()] ||
-    [];
+  const sectionsForSemester = curriculumSections[form.stream.toLowerCase()]?.[form.semester];
+  const sections = Array.isArray(sectionsForSemester) ? sectionsForSemester : [];
   const subjects = curriculum[form.stream]?.[form.semester] || [];
 
   const openWizard = () => {
+    const initialStream = streams[0] || '';
+    const initialSemester = Object.keys(curriculum[initialStream] || {})[0] || SEMS[0];
+    const initialSections = curriculumSections[initialStream.toLowerCase()]?.[initialSemester] || [];
+    const initialSubjects = curriculum[initialStream]?.[initialSemester] || [];
     setForm({
       title: '',
       description: '',
-      subject: subjects[0] || '',
-      stream: streams[0] || '',
-      semester: '1',
-      section: sections[0] || '',
+      subject: initialSubjects[0] || '',
+      stream: initialStream,
+      semester: initialSemester,
+      section: initialSections[0] || '',
       num_questions: 10,
-      due_at: '',
+      opens_at: '',
+      closes_at: '',
+      result_release: 'immediate',
     });
     setGeneratedQuestions([]);
     setStep(1);
@@ -100,14 +129,29 @@ export default function AssignmentsPage() {
     }
     setGenerating(true);
     try {
+      const initialCandidateCount = Math.min(
+        10,
+        form.num_questions + Math.max(2, Math.ceil(form.num_questions * 0.25))
+      );
       const res = await api.assignments.generate({
         subject: form.subject,
         stream: form.stream,
         semester: form.semester,
         section: form.section,
-        num_questions: form.num_questions,
+        num_questions: initialCandidateCount,
       });
-      setGeneratedQuestions(res.questions);
+      const seen = new Set<string>();
+      const candidates = res.questions.filter((question) => {
+        const key = normalizeQuestion(question.question || '');
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      setGeneratedQuestions(candidates.map((question, index) => ({
+        ...question,
+        candidate_key: `${Date.now()}-${index}-${Math.random()}`,
+        keep: true,
+      })));
       setStep(2);
     } catch (err: any) {
       showError(err.message || 'Generation failed');
@@ -116,17 +160,56 @@ export default function AssignmentsPage() {
     }
   };
 
-  const removeQuestion = (idx: number) => {
-    setGeneratedQuestions((prev) =>
-      prev
-        .filter((_, i) => i !== idx)
-        .map((q, i) => ({ ...q, id: i + 1 }))
-    );
+  const handleGenerateMore = async () => {
+    if (!form.subject || !form.stream || !form.semester || !form.section) return;
+    setGenerating(true);
+    try {
+      const res = await api.assignments.generate({
+        subject: form.subject,
+        stream: form.stream,
+        semester: form.semester,
+        section: form.section,
+        num_questions: 10,
+        exclude_questions: generatedQuestions.map((question) => question.question),
+      });
+      const seen = new Set(generatedQuestions.map((question) => normalizeQuestion(question.question || '')));
+      const candidates = res.questions.filter((question) => {
+        const key = normalizeQuestion(question.question || '');
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      if (!candidates.length) {
+        showError('The model repeated the current pool. Try generating another batch.');
+        return;
+      }
+      setGeneratedQuestions((previous) => [
+        ...previous,
+        ...candidates.map((question, index) => ({
+          ...question,
+          candidate_key: `${Date.now()}-${previous.length}-${index}-${Math.random()}`,
+          keep: true,
+        })),
+      ]);
+      showSuccess(`${candidates.length} new candidates generated`);
+    } catch (err: any) {
+      showError(err.message || 'Generation failed');
+    } finally {
+      setGenerating(false);
+    }
   };
 
+  const toggleKeep = (candidateKey: string) => {
+    setGeneratedQuestions((previous) => previous.map((question) =>
+      question.candidate_key === candidateKey ? { ...question, keep: !question.keep } : question
+    ));
+  };
+
+  const keptQuestions = generatedQuestions.filter((question) => question.keep);
+
   const handlePublish = async () => {
-    if (!form.title.trim() || generatedQuestions.length === 0) {
-      showError('A title and at least one question are required');
+    if (!form.title.trim() || keptQuestions.length !== form.num_questions) {
+      showError(`Keep exactly ${form.num_questions} questions before publishing.`);
       return;
     }
     setPublishing(true);
@@ -138,10 +221,15 @@ export default function AssignmentsPage() {
         stream: form.stream,
         semester: form.semester,
         section: form.section,
-        questions: generatedQuestions,
-        due_at: form.due_at || undefined,
+        questions: keptQuestions.map(({ candidate_key: _key, keep: _keep, ...question }, index) => ({
+          ...question,
+          id: index + 1,
+        })),
+        opens_at: localDateTimeToIso(form.opens_at),
+        closes_at: localDateTimeToIso(form.closes_at),
+        result_release: form.result_release,
       });
-      showSuccess(`Assignment published — ${res.num_questions} questions`);
+      showSuccess(`Assignment scheduled — ${res.num_questions} questions`);
       setShowWizard(false);
       load();
     } catch (err: any) {
@@ -225,9 +313,11 @@ export default function AssignmentsPage() {
                   <tr key={a.id} className="hover:bg-neutral-50/80 transition-colors">
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-neutral-900">{a.title}</div>
-                      {a.due_at && (
-                        <div className="text-[10px] text-neutral-500">due {new Date(a.due_at).toLocaleDateString()}</div>
+                      {a.opens_at && <div className="text-[10px] text-neutral-500">opens {new Date(a.opens_at).toLocaleString()}</div>}
+                      {(a.closes_at || a.due_at) && (
+                        <div className="text-[10px] text-neutral-500">closes {new Date(a.closes_at || a.due_at!).toLocaleString()}</div>
                       )}
+                      {a.status === 'closed' && <div className="text-[10px] font-semibold text-rose-600">Closed</div>}
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded font-semibold text-[11px]">
@@ -288,7 +378,18 @@ export default function AssignmentsPage() {
                     <label className="block text-[10px] font-bold text-neutral-500 uppercase tracking-wider mb-1">Stream *</label>
                     <select
                       value={form.stream}
-                      onChange={(e) => setForm({ ...form, stream: e.target.value, subject: '' })}
+                      onChange={(e) => {
+                        const nextStream = e.target.value;
+                        const nextSemester = Object.keys(curriculum[nextStream] || {})[0] || SEMS[0];
+                        const nextSections = curriculumSections[nextStream.toLowerCase()]?.[nextSemester] || [];
+                        setForm({
+                          ...form,
+                          stream: nextStream,
+                          semester: nextSemester,
+                          section: nextSections[0] || '',
+                          subject: curriculum[nextStream]?.[nextSemester]?.[0] || '',
+                        });
+                      }}
                       className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-xs outline-none uppercase font-semibold"
                     >
                       {streams.map((s) => (
@@ -300,7 +401,16 @@ export default function AssignmentsPage() {
                     <label className="block text-[10px] font-bold text-neutral-500 uppercase tracking-wider mb-1">Semester *</label>
                     <select
                       value={form.semester}
-                      onChange={(e) => setForm({ ...form, semester: e.target.value, subject: '' })}
+                      onChange={(e) => {
+                        const nextSemester = e.target.value;
+                        const nextSections = curriculumSections[form.stream.toLowerCase()]?.[nextSemester] || [];
+                        setForm({
+                          ...form,
+                          semester: nextSemester,
+                          section: nextSections[0] || '',
+                          subject: curriculum[form.stream]?.[nextSemester]?.[0] || '',
+                        });
+                      }}
                       className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-xs outline-none"
                     >
                       {(semesters.length ? semesters : SEMS).map((s) => (
@@ -347,13 +457,34 @@ export default function AssignmentsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-neutral-500 uppercase tracking-wider mb-1">Due date (optional)</label>
+                    <label className="block text-[10px] font-bold text-neutral-500 uppercase tracking-wider mb-1">Opens at (optional)</label>
                     <input
-                      type="date"
-                      value={form.due_at}
-                      onChange={(e) => setForm({ ...form, due_at: e.target.value })}
+                      type="datetime-local"
+                      value={form.opens_at}
+                      onChange={(e) => setForm({ ...form, opens_at: e.target.value })}
                       className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-xs outline-none"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-neutral-500 uppercase tracking-wider mb-1">Closes at (optional)</label>
+                    <input
+                      type="datetime-local"
+                      value={form.closes_at}
+                      onChange={(e) => setForm({ ...form, closes_at: e.target.value })}
+                      className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-xs outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[10px] font-bold text-neutral-500 uppercase tracking-wider mb-1">Release results</label>
+                    <select
+                      value={form.result_release}
+                      onChange={(e) => setForm({ ...form, result_release: e.target.value as AssignmentResultRelease })}
+                      className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-xs outline-none"
+                    >
+                      <option value="immediate">Show score and answer review immediately after submission</option>
+                      <option value="after_close">Release scores and answer review after closing</option>
+                      <option value="manual">Teacher releases scores and answer review manually</option>
+                    </select>
                   </div>
                 </div>
                 <button
@@ -371,21 +502,22 @@ export default function AssignmentsPage() {
             ) : (
               <div className="space-y-3">
                 <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-3 text-[11px] text-indigo-800">
-                  Review the generated set. Remove bad questions — students see only question + options.
+                  Keep exactly {form.num_questions} questions to publish. Review the answer and source evidence; you can reject any candidate or generate 10 more without repeating this pool.
+                  <div className="mt-1 font-bold">Kept {keptQuestions.length} / {form.num_questions} · Candidates {generatedQuestions.length}</div>
                 </div>
                 <div className="space-y-2 max-h-[46vh] overflow-y-auto">
                   {generatedQuestions.map((q, idx) => (
-                    <div key={q.id} className="border border-neutral-200 rounded-xl p-3">
+                    <div key={q.candidate_key} className={`border rounded-xl p-3 ${q.keep ? 'border-emerald-200 bg-emerald-50/30' : 'border-neutral-200 bg-neutral-50 opacity-75'}`}>
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-xs font-bold text-neutral-900">
                           {idx + 1}. {q.question}
                         </p>
                         <button
-                          onClick={() => removeQuestion(idx)}
-                          className="p-1 text-neutral-400 hover:text-rose-600 transition-colors cursor-pointer shrink-0"
-                          title="Remove question"
+                          onClick={() => toggleKeep(q.candidate_key)}
+                          className={`px-2 py-1 text-[10px] font-semibold rounded-lg transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1 ${q.keep ? 'text-emerald-700 bg-emerald-100 hover:bg-rose-100 hover:text-rose-700' : 'text-neutral-600 bg-neutral-200 hover:bg-emerald-100 hover:text-emerald-700'}`}
+                          title={q.keep ? 'Reject candidate' : 'Keep candidate'}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {q.keep ? <><Check className="w-3 h-3" /> Kept</> : <><RotateCcw className="w-3 h-3" /> Rejected</>}
                         </button>
                       </div>
                       <div className="mt-1.5 grid grid-cols-2 gap-1 text-[11px]">
@@ -403,6 +535,9 @@ export default function AssignmentsPage() {
                         ))}
                       </div>
                       {q.explanation && <p className="mt-1 text-[10px] text-neutral-400">{q.explanation}</p>}
+                      {q.supporting_evidence && (
+                        <p className="mt-2 border-l-2 border-indigo-300 pl-2 text-[10px] italic text-indigo-800">“{q.supporting_evidence}”</p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -414,12 +549,20 @@ export default function AssignmentsPage() {
                     Back
                   </button>
                   <button
+                    onClick={handleGenerateMore}
+                    disabled={generating}
+                    className="px-4 py-2 border border-indigo-200 text-indigo-700 bg-white hover:bg-indigo-50 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    Generate 10 more
+                  </button>
+                  <button
                     onClick={handlePublish}
-                    disabled={publishing || generatedQuestions.length === 0}
+                    disabled={publishing || keptQuestions.length !== form.num_questions}
                     className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5"
                   >
                     {publishing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                    Publish to {form.stream.toUpperCase()}/{form.semester}/{form.section} ({generatedQuestions.length} questions)
+                    Publish to {form.stream.toUpperCase()}/{form.semester}/{form.section} ({keptQuestions.length} questions)
                   </button>
                 </div>
               </div>
@@ -435,6 +578,23 @@ export default function AssignmentsPage() {
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-base">Results — {statsFor.title}</h3>
               <div className="flex items-center gap-1.5">
+                {statsFor.result_release === 'manual' && !statsFor.results_released && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        await api.assignments.update(statsFor.id, { release_results: true });
+                        setStatsFor({ ...statsFor, results_released: true });
+                        showSuccess('Results released to students');
+                        load();
+                      } catch (err: any) {
+                        showError(err.message || 'Could not release results');
+                      }
+                    }}
+                    className="px-3 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700 cursor-pointer"
+                  >
+                    Release results
+                  </button>
+                )}
                 <button
                   onClick={async () => {
                     try {

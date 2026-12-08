@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ detail: 'Unauthorized' }, { status: 401 });
     }
 
-    // Cost guard: each chat turn spends an embedding + Gemini call (reranking is disabled).
+    // Cost guard: each chat turn spends an embedding + DeepSeek call (reranking is disabled).
     if (!checkRateLimit(`chat-daily:${user.uid}`, 300, 24 * 60 * 60 * 1000).allowed) {
       return NextResponse.json(
         { detail: 'Daily question budget reached. Please come back tomorrow.' },
@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
       file_name: reqFileName,
       subject: reqSubject,
       module: reqModule,
+      chapter_id: reqChapterId,
       history = [],
       top_k = 12,
     } = body;
@@ -49,6 +50,9 @@ export async function POST(req: NextRequest) {
     }
     if (message.length > 8000) {
       return NextResponse.json({ detail: 'Message is too long (max 8000 characters).' }, { status: 400 });
+    }
+    if (reqChapterId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reqChapterId)) {
+      return NextResponse.json({ detail: 'Invalid chapter selection.' }, { status: 400 });
     }
 
     // Session ownership: never write into a session the caller doesn't own.
@@ -122,6 +126,7 @@ export async function POST(req: NextRequest) {
         module: reqModule || undefined,
         fileName: reqFileName || undefined,
         documentId: reqDocId || undefined,
+        chapterId: reqChapterId || undefined,
       },
       vectorLimit: 25,
       keywordLimit: 15,

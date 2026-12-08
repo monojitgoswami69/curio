@@ -79,7 +79,9 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
 class ApiRegistrationTests(unittest.TestCase):
     def test_python_api_registers_the_migrated_feature_routes(self):
-        paths = {route.path for route in create_app("pytorch").routes}
+        # Inspect the public route contract. Recent FastAPI releases keep some
+        # included routers lazy in ``app.routes`` instead of flattening them.
+        paths = set(create_app("pytorch").openapi()["paths"])
         expected = {
             "/health", "/embed", "/embed/batch",
             "/api/v1/query/stream", "/api/v1/search", "/api/v1/sessions",
@@ -95,6 +97,27 @@ class ApiRegistrationTests(unittest.TestCase):
             with self.assertRaises(HTTPException):
                 main._authorize_embedding_request(None)
             main._authorize_embedding_request("unit-key")
+
+
+class WorkerMaintenanceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_retention_queries_use_psycopg_placeholders(self):
+        from worker import main as worker_main
+
+        previous_day = worker_main._last_cleanup_day
+        worker_main._last_cleanup_day = "1900-01-01"
+        execute = AsyncMock(return_value=0)
+        try:
+            with patch.object(worker_main, "execute", execute):
+                await worker_main.cleanup_old_data()
+        finally:
+            worker_main._last_cleanup_day = previous_day
+
+        self.assertEqual(execute.await_count, 2)
+        for call in execute.await_args_list:
+            sql, params = call.args
+            self.assertIn("%s", sql)
+            self.assertNotIn("$1", sql)
+            self.assertEqual(len(params), 1)
 
 
 class BackendSelectionTests(unittest.TestCase):

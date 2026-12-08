@@ -7,6 +7,7 @@ import { api } from '@/lib/client/api';
 import Dropdown from '@/components/student/common/Dropdown';
 import { FilePreview } from '@/components/student/FilePreview';
 import { DocumentInfo } from '@/types';
+import { DocumentChaptersButton } from '@/components/student/resources/DocumentChaptersButton';
 
 type SortOption = 'name' | 'date' | 'size';
 type ViewMode = 'grid' | 'list';
@@ -329,6 +330,10 @@ export default function ResourcesPage() {
                           </span>
                         </p>
 
+                        <div className="mb-3" onClick={(event) => event.stopPropagation()}>
+                          <DocumentChaptersButton documentId={doc.document_id} subject={doc.subject} />
+                        </div>
+
                         <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                           <button
                             type="button"
@@ -417,6 +422,9 @@ export default function ResourcesPage() {
 
                         {/* Actions column */}
                         <div className="flex items-center gap-2 shrink-0">
+                          <div onClick={(event) => event.stopPropagation()}>
+                            <DocumentChaptersButton documentId={doc.document_id} subject={doc.subject} />
+                          </div>
                           <button
                             type="button"
                             onClick={(e) => {

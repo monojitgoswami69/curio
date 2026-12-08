@@ -32,9 +32,13 @@ export async function POST(req: NextRequest) {
       subject = 'General',
       num_cards = 10,
       document_id,
+      chapter_id,
       file_name,
       module,
     } = body;
+    if (chapter_id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(chapter_id)) {
+      return NextResponse.json({ detail: 'Invalid chapter selection.' }, { status: 400 });
+    }
 
     // Students are pinned to their enrollment profile (no override possible).
     const profileRes = await query('SELECT stream, sem, section FROM student_users WHERE id = $1;', [
@@ -78,6 +82,11 @@ export async function POST(req: NextRequest) {
     if (document_id) {
       sql += ` AND document_id = $${pIdx}`;
       params.push(document_id);
+      pIdx++;
+    }
+    if (chapter_id) {
+      sql += ` AND chapter_id = $${pIdx}`;
+      params.push(chapter_id);
       pIdx++;
     }
 
