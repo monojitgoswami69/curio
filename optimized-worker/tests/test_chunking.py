@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from worker import chunking
+from worker.chapters import detect_chapters
 from worker.pipeline import ExtractedPage, ExtractionResult
 
 
@@ -84,6 +85,21 @@ class ChunkingTests(unittest.TestCase):
         chunks = self.run_pages(pages)
         self.assertEqual([c.page_start for c in chunks], [1, 2])
         self.assertEqual(chunks[0].raw_content, "1.2 | A Long Section Title")
+
+    def test_chunks_keep_detected_chapter_assignment(self):
+        pages = [
+            ExtractedPage(page_number=1, text="1 | FIRST CHAPTER\nA body paragraph with enough text for indexing."),
+            ExtractedPage(page_number=2, text="More body text remains in the first chapter."),
+            ExtractedPage(page_number=3, text="2 | SECOND CHAPTER\nA body paragraph in the next chapter."),
+        ]
+        value = ExtractionResult(full_text="\n".join(page.text for page in pages), pages=pages)
+        chapters = detect_chapters(pages, page_count=3)
+        with patch.object(chunking, "_load_tokenizer", return_value=WhitespaceTokenizer()):
+            chunks = chunking.chunk_extracted_document(
+                value, file_name="book.pdf", tokenizer_name="offline-fixture", chapters=chapters
+            )
+        self.assertEqual([chunk.chapter_index for chunk in chunks], [1, 1, 2])
+        self.assertEqual([chunk.chapter_title for chunk in chunks], ["FIRST CHAPTER", "FIRST CHAPTER", "SECOND CHAPTER"])
 
     def test_example_heading_setup_strategy_and_solution_stay_together_when_fit(self):
         page_text = (

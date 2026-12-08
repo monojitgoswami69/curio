@@ -19,10 +19,10 @@ For a local full-stack run, copy the repository root `.env.example` to `.env.loc
 | `STORAGE_PROVIDER` | Use `r2` for deployed environments; `local` is for development on a shared persistent path |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Required source-file storage settings when using R2; keep existing bucket names if they contain uploaded files |
 | `R2_PUBLIC_DOMAIN` | Optional public preview/download domain for R2-hosted files |
-| `GEMINI_API_KEY` | Required when Gemini-backed chat and generation are enabled |
-| `GEMINI_MODEL`, `GEMINI_MODEL_CHAT`, `GEMINI_MODEL_FLASH` | Optional provider model names; chat and generation-specific names fall back to `GEMINI_MODEL` |
-| `AI_PROVIDER_EGRESS_ENABLED` | Set `true` to allow Gemini chat, generation, and concept-extraction requests. Questions, relevant history, and retrieved course excerpts can be sent to the provider. |
-| `LLM_FALLBACK_URL`, `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_TIMEOUT_MS` | Optional OpenAI-compatible fallback after Gemini failure. The current client sends no authorization header; use only a trusted private endpoint that does not require separate authentication. |
+| `SARVAM_API_KEY` | Required server-side credential for all DeepSeek requests through Sarvam. |
+| `DEEPSEEK_MODEL` | Model ID shared by chat, generation, and concept extraction; defaults to `deepseekv4.1-flash-1017`. |
+| `DEEPSEEK_REASONING_EFFORT` | Shared reasoning effort; defaults to `low`. Supported values are `none`, `low`, `high`, and `max`. |
+| `AI_PROVIDER_EGRESS_ENABLED` | Set `true` to allow DeepSeek chat, study-material generation, and concept-extraction requests. Chat sends questions, relevant history, and retrieved excerpts; generation and concept extraction send their source course text. |
 | `CHUNK_SIZE`, `CHUNK_OVERLAP`, `CHUNK_TOKENIZER` | Current defaults: 320 tokens, 48-token overlap, E5 small v2 tokenizer |
 | `TESSERACT_LANGS` | OCR language packs to use; default `eng+hin` |
 | `POLL_INTERVAL_MS`, `MAX_ATTEMPTS` | Optional ingestion queue polling interval and retry cap; defaults are `5000` ms and `3` attempts |
@@ -31,17 +31,19 @@ For a local full-stack run, copy the repository root `.env.example` to `.env.loc
 
 On the Next.js service, set `CURIO_BACKEND_URL` to the reachable backend origin at build time and use the same `DATABASE_URL` and `JWT_SECRET`. Next.js records rewrites in the build output, so rebuild after changing or removing this value. The rewrite keeps browser calls on the Next.js origin and forwards the existing `httpOnly` cookies. The configured proxy accepts request bodies up to the backend's upload limit and allows up to 130 seconds of upstream inactivity; the hosting platform may impose a shorter request or stream deadline.
 
-Set `AI_PROVIDER_EGRESS_ENABLED=true` on the Python service to preserve Gemini chat and study-material generation. Set it on Next.js as well if using the legacy fallback routes. When unset or false, Python and the retained Next.js fallback handlers block external provider and fallback calls.
+Set `SARVAM_API_KEY`, `DEEPSEEK_MODEL=deepseekv4.1-flash-1017`, `DEEPSEEK_REASONING_EFFORT=low`, and `AI_PROVIDER_EGRESS_ENABLED=true` on the Python service. The same DeepSeek model handles streaming RAG chat, study-material generation, and concept extraction. The unified Python service has one Socratic chat mode, so low effort applies to every chat turn. Set the egress flag on Next.js as well if using its retained legacy rollback handlers. When unset or false, Python and Next.js block external provider calls.
+
+Python spaces Sarvam request starts at 48 RPM across chat, generation, and concept extraction, below the provider key's 55 RPM limit. Next.js rollback routes use their own process-local limiter. These limits are not shared across replicas or between services; keep combined traffic below the key limit or add a shared limiter before scaling.
 
 ## Render
 
-The repository's `render.yaml` defines the backend service from this directory, Docker runtime, and `/health` health check. Connect the repository and deploy that manifest. Render generates `EMBEDDING_API_KEY`; set the same value on any trusted internal client that calls the embed endpoints. Enter the database, JWT, Gemini, and R2 values in the service environment. Do not publish API keys as `NEXT_PUBLIC_*` values.
+The repository's `render.yaml` defines the backend service from this directory, Docker runtime, and `/health` health check. Connect the repository and deploy that manifest. Render generates `EMBEDDING_API_KEY`; set the same value on any trusted internal client that calls the embed endpoints. Enter the database, JWT, Sarvam, and R2 values in the service environment. Do not publish API keys as `NEXT_PUBLIC_*` values.
 
-The service reports unhealthy until E5 has loaded and warmed. Initial model download can extend the first start; subsequent starts use the container cache only if the platform preserves it, so the worker must tolerate a fresh download. Render's Blueprint generates `EMBEDDING_API_KEY`; keep it server-side and share it only with trusted internal embedding clients.
+The service reports unhealthy until E5 has loaded and warmed. Initial model download can extend the first start; subsequent starts use the container cache only if the platform preserves it, so the worker must tolerate a fresh download. Render's Blueprint generates `EMBEDDING_API_KEY`; keep it server-side and share it only with trusted internal embedding clients. Add `SARVAM_API_KEY` as a private service secret.
 
 ## Heroku
 
-`heroku.yml` builds the Dockerfile in `optimized-worker/`. The app must use Heroku's Container Stack for this manifest. Configure the same environment listed above, then deploy the repository branch. The process listens on Heroku's injected `PORT`; it should not be replaced with a fixed port. The web process supervisor terminates the API and ingestion child together when Heroku stops the dyno.
+`heroku.yml` builds the Dockerfile in `optimized-worker/`. The app must use Heroku's Container Stack for this manifest. Configure the environment listed above, including private `SARVAM_API_KEY`, then deploy the repository branch. The process listens on Heroku's injected `PORT`; it should not be replaced with a fixed port. The web process supervisor terminates the API and ingestion child together when Heroku stops the dyno.
 
 ## Local native backend
 

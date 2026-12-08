@@ -13,12 +13,14 @@ Curio is the product name. The local PostgreSQL database name (`siksha_saathi`),
 ## Core Features
 
 ### Student Portal
-- **Socratic AI Tutor**: streaming Gemini chat that guides through probing questions and uses the student's scoped course materials as evidence.
+- **Socratic AI Tutor**: streaming Sarvam-hosted DeepSeek chat at low reasoning effort, grounded in the student's scoped course materials.
 - **Hybrid RAG (Vector + Full-Text RRF)**: pgvector cosine + `tsvector` keyword search via Reciprocal Rank Fusion. Full-text uses PostgreSQL's `simple` configuration.
 - **Chunk-level citations**: the LLM cites `[[#n]]` ordinals; the UI renders inline clickable chips that open a cited-passage highlight panel + deep-link the PDF page. Every cited chunk carries `paragraph_id`, `chunk_type`, `char_start/char_end`, `file_name`.
 - **Scoped materials**: a student only ever sees/retrieves chunks matching their **stream + semester + section** (with per-dimension `General` wildcards). Subject/file filters available in-chat and in-exam.
-- **Adaptive Quizzes**: MCQ generation scoped to the student's materials, with subject + file filters.
-- **Study cards and assignment questions**: course-grounded flashcard and assignment-question generation, with review and submission flows handled by the web app.
+- **Chapter-wise study**: PDF bookmarks and explicit chapter-opening headings create a page-range outline. Students can start chapter-scoped chat, quizzes, and flashcards from Resources. Documents must be re-indexed after applying migration `0007_chapter_structure`; files without a clear outline stay available as whole-document material.
+- **Adaptive Quizzes**: private, on-demand MCQ practice scoped to the student's materials, with subject, file, and chapter filters.
+- **Teacher-assigned assessments**: faculty generate small candidate batches from class materials, keep or reject individual questions, and request more without repeating the existing pool. Published quizzes target a stream/semester/section, support opening and closing times, server-side grading, and immediate, after-close, or manual result release.
+- **Study cards**: course-grounded flashcard generation; assignment authoring and grading are described separately from private student practice.
 - **No self-registration**: students are admin-enrolled (CSV) with all academic fields required; Google login only succeeds if the email is pre-enrolled. Students cannot self-edit stream/semester/section/roll.
 
 ### Faculty & Admin Dashboard
@@ -44,7 +46,7 @@ Curio runs as two application services plus PostgreSQL. The Python service super
 |---|---|
 | **Database** | PostgreSQL (NeonDB) + `pgvector` (HNSW) + Drizzle ORM |
 | **Search** | Hybrid: pgvector cosine + `tsvector` (`simple`) via RRF |
-| **LLM** | Google Gemini (streaming chat and course-grounded quiz, assignment, and flashcard generation) |
+| **LLM** | Sarvam-hosted DeepSeek V4.1 Flash 1017 (streaming chat, study-material generation, and concept extraction) |
 | **Embeddings** | `intfloat/e5-small-v2` (English, 384-dim; vectors must be regenerated when changing embedding models) |
 | **Document extraction** | PyMuPDF, python-pptx, mammoth, text decoders, Pillow and Tesseract OCR (`eng+hin` by default) |
 | **Storage** | Local `.storage/` for development; Cloudflare R2 for deployed source files |
@@ -130,6 +132,7 @@ npm run db:validate   # health check (tables, indexes, extensions)
 npm run db:clear      # truncate all
 npm run db:reset      # drop + recreate
 npm run db:generate   # sync drizzle migrations from schema.ts
+npm run db:migrate    # apply checked-in Drizzle migrations, including assignment scheduling/results
 ```
 
 ---
@@ -206,7 +209,7 @@ Set-Location ..
 
 #### 2. Start the unified backend and web app
 
-Check that `.env.local` has a local `DATABASE_URL`, a non-placeholder `JWT_SECRET`, and an `EMBEDDING_API_KEY`. Add a valid `GEMINI_API_KEY` and keep `AI_PROVIDER_EGRESS_ENABLED=true` to use the current Gemini chat and generation flow. With provider egress enabled, the student's question, relevant chat history, and retrieved course excerpts are sent to Gemini. Set `CURIO_BACKEND_URL=http://127.0.0.1:8100` for the Next.js development server. The supervisor starts the API and ingestion consumer together; it selects MLX on Apple Silicon and PyTorch on Windows/Linux unless `EMBEDDING_BACKEND` overrides that choice.
+Check that `.env.local` has a local `DATABASE_URL`, a non-placeholder `JWT_SECRET`, and an `EMBEDDING_API_KEY`. Set `SARVAM_API_KEY`, `DEEPSEEK_MODEL=deepseekv4.1-flash-1017`, `DEEPSEEK_REASONING_EFFORT=low`, and `AI_PROVIDER_EGRESS_ENABLED=true`. RAG chat, study-material generation, and concept extraction all use this DeepSeek model through Sarvam. Chat questions, relevant history, retrieved course excerpts, and material selected for generation or concept extraction are sent to Sarvam when egress is enabled. Set `CURIO_BACKEND_URL=http://127.0.0.1:8100` for the Next.js development server. The supervisor starts the API and ingestion consumer together; it selects MLX on Apple Silicon and PyTorch on Windows/Linux unless `EMBEDDING_BACKEND` overrides that choice.
 
 ```bash
 cd optimized-worker
@@ -240,9 +243,9 @@ Use the root [`.env.example`](.env.example) as the local full-stack template. It
 | `JWT_SECRET` | Next.js and Python | Must be identical on both services so Python can verify the web app's HS256 cookies/tokens. |
 | `CURIO_BACKEND_URL` | Next.js | Python backend origin. Set it before a production `next build`; rewrites are included in the build output. In `next dev`, set it before starting the dev server. |
 | `EMBEDDING_API_KEY` | Python and trusted internal callers | Protects `/embed` and `/embed/batch`; use a unique strong secret outside local development. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL*` | Python; retained Next.js rollback handlers | Provider credentials and model selection for chat and study-material generation. Keep these server-side. |
-| `AI_PROVIDER_EGRESS_ENABLED` | Python and Next.js fallback | Must be `true` to allow Gemini requests. This sends the question, relevant conversation history, and retrieved course excerpts to the provider; a configured fallback endpoint can receive the same prompt if Gemini fails. |
-| `LLM_FALLBACK_URL`, `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_TIMEOUT_MS` | Python and Next.js fallback | Optional OpenAI-compatible fallback after Gemini failure. The current client sends no authorization header, so configure only a trusted private endpoint that requires no separate API authentication. |
+| `DEEPSEEK_MODEL`, `DEEPSEEK_REASONING_EFFORT` | Python and Next.js rollback handlers | Shared model and reasoning level for chat, quiz/assignment generation, flashcards, and concept extraction. Defaults are `deepseekv4.1-flash-1017` and `low`. |
+| `SARVAM_API_KEY` | Python and Next.js rollback handlers | Server-side credential for all DeepSeek requests through Sarvam. Never expose it in a `NEXT_PUBLIC_*` variable. |
+| `AI_PROVIDER_EGRESS_ENABLED` | Python and Next.js rollback handlers | Must be `true` to allow provider requests. Chat sends the question, relevant conversation history, and retrieved course excerpts; generation and concept extraction send their source course text. |
 | `EMBEDDING_MODEL`, `LOCAL_EMBEDDING_MODEL`, dimensions | Python | Keep both model names and both dimension values aligned; the API and ingestion consumer read different aliases. Defaults are E5 small v2 and 384 dimensions. |
 | `EMBEDDING_BACKEND`, `EMBEDDING_BATCH_SIZE` | Python | Optional inference selection. The supervisor defaults to MLX on Apple Silicon and PyTorch elsewhere; MLX defaults to batch 1 and PyTorch to batch 4. |
 | `STORAGE_PROVIDER`, `R2_*`, `LOCAL_STORAGE_PATH` | Python | Local filesystem storage for development or R2 for deployment. The web app and backend must share the same source-file storage. |
@@ -265,6 +268,11 @@ If you change `EMBEDDING_MODEL`, keep `LOCAL_EMBEDDING_MODEL`, both dimension se
 | `POST` | `/api/v1/search` | Hybrid RRF search (scoped) |
 | `POST` | `/api/v1/quiz/generate` | Scoped MCQ generation with subject/file/module filters |
 | `POST` | `/api/v1/quiz/submit` | Evaluate + record telemetry |
+| `GET/POST` | `/api/v1/assignments` | List class assignments or publish a teacher-reviewed question set |
+| `POST` | `/api/v1/assignments/generate` | Generate up to 10 grounded question candidates per request for teacher review |
+| `GET/PATCH/DELETE` | `/api/v1/assignments/:id` | Read, schedule/update, close, release results, or delete an assignment |
+| `POST` | `/api/v1/assignments/:id/submit` | Submit one attempt; score visibility follows the assignment release policy |
+| `GET` | `/api/v1/assignments/:id/stats` | Class submission and per-question results for the assignment creator/admin |
 | `GET`  | `/api/v1/documents` | List materials (student/hod/faculty scoped) |
 | `POST` | `/api/v1/ingest` | Enqueue ingestion job (202) — worker processes async |
 | `GET`  | `/api/v1/documents/:id/chunks/:chunkId` | Single chunk + preview URL (for citation highlight, scope-checked) |
@@ -286,7 +294,7 @@ If you change `EMBEDDING_MODEL`, keep `LOCAL_EMBEDDING_MODEL`, both dimension se
 | `POST` | `/api/v1/query/stream` | Scoped RAG chat SSE, persisted turns and citation metadata |
 | `POST` | `/api/v1/search` | Scoped hybrid vector + full-text retrieval |
 | `GET/POST/PATCH/DELETE` | `/api/v1/sessions/*` | Owned chat-session operations and message history |
-| `POST` | `/api/v1/quiz/generate`, `/assignments/generate`, `/flashcards/generate` | Scoped study-material generation |
+| `POST` | `/api/v1/quiz/generate`, `/assignments/generate`, `/flashcards/generate` | Scoped study-material generation; teacher assignment candidates are generated in batches of at most 10 |
 | `POST` | `/api/v1/ingest` | Validates/stores source and atomically queues ingestion |
 | `GET/PATCH/DELETE` | `/api/v1/documents/*` | Processing state, content, concepts, chunks and supported document operations |
 | `GET/POST` | `/api/v1/admin/jobs/*` | Ingestion queue status and retry operations |
@@ -313,6 +321,6 @@ On Windows, run the Python checks from `optimized-worker` with:
 
 ## Deployment
 
-`render.yaml` and `heroku.yml` build the unified Python backend from `optimized-worker/`; they do not deploy the Next.js web app. Configure the frontend as a separate service. Set `CURIO_BACKEND_URL` to the reachable Python service origin **before building Next.js**, then rebuild and deploy whenever it changes. Give both services the same `DATABASE_URL` and `JWT_SECRET`. Set `EMBEDDING_API_KEY` on the Python service (Render generates one in its Blueprint). Set provider credentials and `AI_PROVIDER_EGRESS_ENABLED=true` on the Python service to preserve the Gemini flow; set the flag on the Next.js service too if you need its rollback handlers. Hosting platforms may enforce shorter request or stream timeouts than Next.js's configured 130-second proxy timeout.
+`render.yaml` and `heroku.yml` build the unified Python backend from `optimized-worker/`; they do not deploy the Next.js web app. Configure the frontend as a separate service. Set `CURIO_BACKEND_URL` to the reachable Python service origin **before building Next.js**, then rebuild and deploy whenever it changes. Give both services the same `DATABASE_URL` and `JWT_SECRET`. Set `EMBEDDING_API_KEY` on the Python service (Render generates one in its Blueprint), add `SARVAM_API_KEY`, set `DEEPSEEK_MODEL=deepseekv4.1-flash-1017`, `DEEPSEEK_REASONING_EFFORT=low`, and `AI_PROVIDER_EGRESS_ENABLED=true`. Hosting platforms may enforce shorter request or stream timeouts than Next.js's configured 130-second proxy timeout.
 
 See [architecture.md](architecture.md) for service boundaries and [optimized-worker/DEPLOYMENT.md](optimized-worker/DEPLOYMENT.md) for platform-specific environment and launch steps.

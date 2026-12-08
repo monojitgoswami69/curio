@@ -12,8 +12,12 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
-      - key: GEMINI_API_KEY
+      - key: SARVAM_API_KEY
         sync: false
+      - key: DEEPSEEK_MODEL
+        value: deepseekv4.1-flash-1017
+      - key: DEEPSEEK_REASONING_EFFORT
+        value: low
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID

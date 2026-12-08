@@ -10,7 +10,7 @@ flowchart LR
   Next -->|external rewrites for AI routes| API[Unified Python FastAPI]
   API -->|query embedding in process| E5[E5-small-v2]
   API -->|scoped vector + text retrieval| DB[(PostgreSQL + pgvector)]
-  API -->|approved generation requests| Gemini[Gemini provider]
+  API -->|approved chat, generation, concept requests| DeepSeek[DeepSeek via Sarvam]
   Next -->|auth, CRUD, analytics| DB
   API -->|create document + job| DB
   Consumer[Ingestion consumer in same deployment] -->|claim jobs| DB
@@ -27,14 +27,14 @@ The FastAPI app in `optimized-worker/worker/api/` owns the stateful AI path:
 
 | Routes / work | Responsibility |
 |---|---|
-| `/api/v1/query/stream`, `/search` | Authenticate; load database-owned student history and academic scope; create query vectors; hybrid retrieval; Gemini streaming; persist turns, citations, and query telemetry |
+| `/api/v1/query/stream`, `/search` | Authenticate; load database-owned student history and academic scope; create query vectors; hybrid retrieval; DeepSeek streaming; persist turns, citations, and query telemetry |
 | `/api/v1/sessions/*`, `/feedback` | Create, list, update, delete owned study sessions and rate assistant answers |
 | `/api/v1/ingest`, `/documents/*`, `/admin/jobs/*` | Validate uploads and access; persist source; enqueue/retry jobs; expose processing status and chunk context |
 | `/api/v1/quiz/generate`, `/assignments/generate`, `/flashcards/*/generate` | Retrieve scoped material and create AI study content |
 | `/embed`, `/embed/batch` | Protected E5 inference for the ingestion consumer and internal clients |
 | Background consumer | Poll ingestion jobs; extract PDF/DOCX/PPTX/text and images; OCR pages; chunk; embed; store chunks and concepts |
 
-The unified backend uses the existing `documents`, `ingestion_jobs`, `document_chunks`, session, quiz, flashcard, and citation tables. Existing database, storage bucket, and auth-cookie identifiers stay unchanged.
+The unified backend uses the existing `documents`, `ingestion_jobs`, `document_chunks`, `document_chapters`, session, quiz, flashcard, and citation tables. Existing database, storage bucket, and auth-cookie identifiers stay unchanged.
 
 The API process owns one model instance. Chat/query embeddings call it directly in process. The ingestion consumer runs as a supervised sibling process and sends bounded batches to the API over loopback, so the model is not loaded twice. Its queue remains durable in PostgreSQL; a process restart does not discard queued work.
 
@@ -49,7 +49,7 @@ Next.js continues to serve the user interface and ordinary product operations: l
 1. The browser posts to `/api/v1/query/stream`; Next.js proxies the request to Python.
 2. Python verifies the shared HS256 JWT and current database `token_version`. Student scope comes from `student_users`; faculty/HOD scope comes from assignments and HOD streams. Client-supplied history is ignored.
 3. Python embeds the question with `query:` and searches `document_chunks.embedding_local` plus PostgreSQL full-text search. The current policy is vector Top 25 + keyword Top 15, RRF with `k=60`, then Top 12 for chat by default (bounded to 20). Search remains bounded to Top 50.
-4. Gemini receives database-owned conversation history, the question, and retrieved excerpts. Excerpts are sent as JSON data in the user turn and system instructions treat them as untrusted evidence, not instructions. Only provider calls enabled by `AI_PROVIDER_EGRESS_ENABLED` send these materials externally.
+4. Sarvam-hosted DeepSeek receives database-owned conversation history, the question, and retrieved excerpts. Excerpts are sent as JSON data in the user turn and system instructions treat them as untrusted evidence, not instructions. Only provider calls enabled by `AI_PROVIDER_EGRESS_ENABLED` send these materials externally.
 5. Python streams answer deltas, retains only citations the model explicitly emitted in valid `[[#n]]` syntax, persists the assistant turn, and emits citation metadata. It does not invent a top-result citation when the model cites nothing.
 
 ### Document ingestion
@@ -57,7 +57,13 @@ Next.js continues to serve the user interface and ordinary product operations: l
 1. Python validates user role, metadata scope, file size, extension, and file signature before enqueueing.
 2. It stores the original file in the selected provider and creates the document row plus ingestion job in one database transaction. A failed transaction triggers best-effort source cleanup.
 3. The consumer claims jobs with `FOR UPDATE SKIP LOCKED`, extracts supported formats, runs OCR where configured, chunks using `CHUNK_SIZE=320` and `CHUNK_OVERLAP=48`, and requests E5 vectors through the local API.
-4. It stores chunk text, page/location metadata, and vectors before marking the document ready. Failed jobs follow the existing retry policy.
+4. It detects chapter ranges from PDF bookmarks first, then explicit chapter-opening headings in extracted page text (including OCR text when available). Chapter rows are written alongside chunks; each chunk stores its chapter relation before the document is marked ready. If no clear chapter boundaries are detected, chunks remain searchable without a chapter assignment. Failed jobs follow the existing retry policy.
+
+### Chapter-scoped study
+
+`document_chapters` stores the per-document outline, one-based page ranges, and detector source. `document_chunks.chapter_id` ties passages to those ranges. Chat/search and generated quizzes or flashcards can add a chapter ID to the existing document and academic-scope filters, so chapter selection narrows the retrieved/generation context without changing chunking or embeddings. The detector is structural and deterministic; it does not infer chapters from semantic similarity. Apply migration `0007_chapter_structure` and re-index existing documents to populate outlines and chunk links. Documents without explicit bookmarks/headings remain usable with whole-document retrieval.
+
+The reproducible same-book evaluation is in `benchmark/textbook_exact_v1/chapter_structure/`. It reuses the stored 2,470-chunk OpenStax University Physics Volume 1 corpus and E5 similarity matrix; the original PDF was not available in the workspace. The measured results therefore validate this book's extracted heading format and the effect of an explicitly selected chapter scope, not OCR/bookmark ingestion latency or generalization to arbitrary textbook layouts.
 
 For production, configure R2 storage. Local filesystem storage is for development and must be on a shared persistent volume if the API and consumer are separated at the process level.
 
@@ -77,7 +83,7 @@ The same API and ingestion code supports two inference adapters:
 
 The Next.js and Python services must share `DATABASE_URL` and the same `JWT_SECRET`. Configure `CURIO_BACKEND_URL` on Next.js with the reachable Python service URL. The Python service also needs `EMBEDDING_API_KEY`, model settings, and the storage credentials used by the source documents.
 
-`AI_PROVIDER_EGRESS_ENABLED=true` preserves the existing Gemini workflow for chat, generated study materials, and concept extraction. Keep it false to disable those provider calls. The API key and course content must remain server-side; never expose provider keys through `NEXT_PUBLIC_*` variables.
+`AI_PROVIDER_EGRESS_ENABLED=true` enables DeepSeek via Sarvam for chat, generated study materials, and concept extraction. Keep it false to disable those provider calls. The API key and course content must remain server-side; never expose provider keys through `NEXT_PUBLIC_*` variables.
 
 ## Deployment
 

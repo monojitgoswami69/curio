@@ -51,7 +51,7 @@ export interface ChatMessage {
   sources?: CitationSource[];
   created_at?: string;
   /** Retrieval filters used for this message (runtime only — enables regenerate) */
-  filter?: { document_id?: string; subject?: string; file_name?: string; module?: string };
+  filter?: { document_id?: string; subject?: string; file_name?: string; module?: string; chapter_id?: string };
 }
 
 export interface Flashcard {

@@ -1,13 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
-
-const filterCache = new Map<string, { data: any; expiry: number }>();
-const CACHE_TTL_MS = 60 * 1000; // 60 seconds
-
-export function invalidateFilterCache() {
-  filterCache.clear();
-}
+import { dashboardScopeClause, resolveScope } from '@/lib/server/analyticsScope';
+import { FILTER_CACHE_TTL_MS, getCachedFilters, setCachedFilters } from '@/lib/server/filterCache';
 
 export async function GET(req: NextRequest) {
   try {
@@ -17,13 +12,16 @@ export async function GET(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ detail: 'Unauthorized' }, { status: 401 });
     }
-    // Cache key: differentiate student (scoped) vs admin (unscoped)
+    const dashboardScope = user.scope === 'dashboard' && user.role !== 'admin'
+      ? await resolveScope(user)
+      : null;
+    const cacheable = user.role === 'admin';
     const cacheKey = `${user.uid}:${user.role}:${user.scope}`;
 
     const now = Date.now();
-    const cached = filterCache.get(cacheKey);
-    if (cached && now < cached.expiry) {
-      return NextResponse.json(cached.data, { headers: { 'X-Cache': 'HIT' } });
+    const cached = cacheable ? getCachedFilters(cacheKey, now) : null;
+    if (cached) {
+      return NextResponse.json(cached, { headers: { 'X-Cache': 'HIT' } });
     }
 
     // 1. Fetch base curriculum rows
@@ -212,8 +210,19 @@ export async function GET(req: NextRequest) {
         ])
       ).sort();
 
-      let filesSql = `SELECT id, file_name, title, subject, module, stream, semester, section FROM documents WHERE status = 'ready' ORDER BY created_at DESC LIMIT 200;`;
-      const filesRes = await query(filesSql, []);
+      let filesSql = `SELECT d.id, d.file_name, d.title, d.subject, d.module, d.stream, d.semester, d.section FROM documents d WHERE d.status = 'ready'`;
+      let fileParams: any[] = [];
+      if (dashboardScope) {
+        const scoped = dashboardScopeClause(
+          { stream: 'd.stream', semester: 'd.semester', section: 'd.section', subject: 'd.subject' },
+          dashboardScope,
+          1
+        );
+        filesSql += scoped.sql;
+        fileParams = scoped.params;
+      }
+      filesSql += ` ORDER BY d.created_at DESC LIMIT 200;`;
+      const filesRes = await query(filesSql, fileParams);
       const files = filesRes.rows.map((f) => ({
         document_id: f.id,
         file_name: f.file_name,
@@ -225,19 +234,89 @@ export async function GET(req: NextRequest) {
         section: f.section,
       }));
 
-      responseData = {
-        streams,
-        semesters,
-        sections,
-        streamSections,
-        curriculumSections,
-        subjects: allSubjects,
-        files,
-        curriculum: curriculumMap,
-      };
+      if (dashboardScope) {
+        // Build the dashboard catalog from explicit grants. Faculty see only
+        // assigned stream/semester/section/subject combinations; HOD and
+        // legacy stream grants retain stream-wide catalogs.
+        const scopedCurriculum: Record<string, Record<string, string[]>> = {};
+        const scopedCurriculumSections: Record<string, Record<string, string[]>> = {};
+        const scopedStreamSections: Record<string, string[]> = {};
+        const scopedStreams = new Set<string>();
+        const scopedSemesters = new Set<string>();
+        const scopedSubjects = new Set<string>();
+        const scopedSections = new Set<string>();
+
+        for (const stream of new Set([
+          ...dashboardScope.hodStreams,
+          ...dashboardScope.assignments.map((assignment) => assignment.stream),
+        ])) {
+          const key = stream.toLowerCase();
+          const streamWide = dashboardScope.hodStreams.some((hodStream) => hodStream.toLowerCase() === key);
+          const assignments = dashboardScope.assignments.filter((assignment) => assignment.stream.toLowerCase() === key);
+          const semesterKeys = streamWide
+            ? Object.keys(curriculumMap[key] || {})
+            : [...new Set(assignments.map((assignment) => assignment.semester))];
+
+          scopedStreams.add(key);
+          scopedCurriculum[key] = {};
+          scopedCurriculumSections[key] = {};
+          scopedStreamSections[key] = [];
+
+          for (const semester of semesterKeys) {
+            const semesterAssignments = assignments.filter((assignment) => assignment.semester === semester);
+            const assignedSubjects = new Set(semesterAssignments.map((assignment) => assignment.subject.toLowerCase()));
+            const assignedSections = new Set(semesterAssignments.map((assignment) => assignment.section.toLowerCase()));
+            const curriculumSubjects = curriculumMap[key]?.[semester] || [];
+            const curriculumSemSections = curriculumSections[key]?.[semester] || [];
+            const permittedSubjects = streamWide
+              ? curriculumSubjects
+              : [...new Set([
+                  ...curriculumSubjects.filter((subject) => assignedSubjects.has(subject.toLowerCase())),
+                  ...semesterAssignments.map((assignment) => assignment.subject),
+                ])];
+            const permittedSections = streamWide
+              ? curriculumSemSections
+              : [...new Set([
+                  ...curriculumSemSections.filter((section) => assignedSections.has(section.toLowerCase())),
+                  ...semesterAssignments.map((assignment) => assignment.section),
+                ])];
+
+            scopedSemesters.add(semester);
+            permittedSubjects.forEach((subject) => scopedSubjects.add(subject));
+            permittedSections.forEach((section) => {
+              scopedSections.add(section);
+              if (!scopedStreamSections[key].some((existing) => existing.toLowerCase() === section.toLowerCase())) {
+                scopedStreamSections[key].push(section);
+              }
+            });
+            scopedCurriculum[key][semester] = permittedSubjects;
+            scopedCurriculumSections[key][semester] = permittedSections;
+          }
+        }
+
+        for (const file of files) {
+          if (file.stream) scopedStreams.add(String(file.stream).toLowerCase());
+          if (file.semester) scopedSemesters.add(String(file.semester));
+          if (file.subject) scopedSubjects.add(String(file.subject));
+          if (file.section) scopedSections.add(String(file.section));
+        }
+
+        responseData = {
+          streams: [...scopedStreams].sort(),
+          semesters: [...scopedSemesters].sort((a, b) => parseInt(a) - parseInt(b)),
+          sections: [...scopedSections].sort(),
+          streamSections: scopedStreamSections,
+          curriculumSections: scopedCurriculumSections,
+          subjects: [...scopedSubjects].sort(),
+          files,
+          curriculum: scopedCurriculum,
+        };
+      } else {
+        responseData = { streams, semesters, sections, streamSections, curriculumSections, subjects: allSubjects, files, curriculum: curriculumMap };
+      }
     }
 
-    filterCache.set(cacheKey, { data: responseData, expiry: now + CACHE_TTL_MS });
+    if (cacheable) setCachedFilters(cacheKey, responseData, now + FILTER_CACHE_TTL_MS);
 
     return NextResponse.json(responseData, { headers: { 'X-Cache': 'MISS' } });
   } catch (err: any) {

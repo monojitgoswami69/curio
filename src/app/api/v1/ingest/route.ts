@@ -5,7 +5,7 @@ import { validateUploadTarget } from '@/lib/server/analyticsScope';
 import { uploadStorageFile } from '@/lib/server/storage';
 import { validateUploadContent } from '@/lib/server/fileValidation';
 import { logAudit } from '@/lib/server/audit';
-import { invalidateFilterCache } from '@/app/api/v1/filters/route';
+import { invalidateFilterCache } from '@/lib/server/filterCache';
 
 /**
  * Enqueue an ingestion job. The heavy pipeline (extraction / OCR / embeddings)

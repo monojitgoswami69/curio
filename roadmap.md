@@ -61,7 +61,7 @@ As of version 2.0, Curio provides:
    - **Unified Python backend deployment** for FastAPI and a supervised PostgreSQL-backed ingestion consumer. The consumer uses the API's in-process E5 model through loopback rather than loading a second copy.
 2. **English-First Retrieval and Tutoring**:
    - `intfloat/e5-small-v2` produces 384-dimensional vectors. Current retrieval searches vector Top 25 and full-text Top 15, fuses with RRF `k=60`, and supplies up to Top 12 chunks to chat by default. The production Python path has no reranker.
-   - Gemini chat and study-material generation run only when `AI_PROVIDER_EGRESS_ENABLED=true`. In that mode, the user's question, relevant history, and retrieved course excerpts are sent to the configured provider.
+   - DeepSeek chat and study-material generation run through Sarvam only when `AI_PROVIDER_EGRESS_ENABLED=true`. In that mode, the user's question, relevant history, and retrieved course excerpts are sent to the configured provider.
 3. **Document Ingestion and Storage**:
    - The unified Python consumer extracts PDF, DOCX, PPTX, Markdown, text, and supported image files; uses Tesseract OCR (`eng+hin` by default); chunks with a 320-token target and 48-token overlap; and stores vectors in PostgreSQL with pgvector.
    - Local `.storage/` is for development. Deployed source files use the configured object store, currently Cloudflare R2.
@@ -200,7 +200,7 @@ sequenceDiagram
 
 ## 3. Domain-Specific SLM Fine-Tuning & Localized Inference
 
-While cloud APIs (Google Gemini, OpenAI GPT-4) provide broad capabilities, higher education institutions face critical constraints:
+While commercial cloud LLM APIs provide broad capabilities, higher education institutions face critical constraints:
 1. **Recurring API OpEx**: High token costs at institutional scale (thousands of daily queries).
 2. **Network & Downtime Vulnerability**: Latency spikes and dependency on external internet bandwidth.
 3. **Data Privacy & Compliance**: Institutional compliance (FERPA, GDPR, institutional data sovereignty) prohibiting student queries and proprietary faculty lecture notes from leaving the campus perimeter.

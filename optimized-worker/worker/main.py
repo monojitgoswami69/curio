@@ -27,6 +27,7 @@ from .db import query, execute, transaction, close_pool
 from .storage import download_file
 from .pipeline import extract_document
 from .chunking import MIN_TEXT_CHUNK_CHARS, chunk_extracted_document
+from .chapters import detect_chapters
 from .embeddings import embed_texts_via_service, format_vector, get_model_dim, wait_for_service
 from .concepts import extract_concepts
 
@@ -58,11 +59,11 @@ async def cleanup_old_data() -> None:
     try:
         months = int(os.environ.get("LOG_RETENTION_MONTHS", "18"))
         res = await execute(
-            "DELETE FROM query_logs WHERE created_at < NOW() - ($1 || ' months')::interval;",
+            "DELETE FROM query_logs WHERE created_at < NOW() - (%s || ' months')::interval;",
             (str(months),),
         )
         audits = await execute(
-            "DELETE FROM audit_logs WHERE created_at < NOW() - ($1 || ' months')::interval;",
+            "DELETE FROM audit_logs WHERE created_at < NOW() - (%s || ' months')::interval;",
             (str(max(months, 36)),),
         )
         logger.info("🧹 Retention pass: pruned %d query_logs, %d audit_logs", res, audits)
@@ -202,6 +203,12 @@ async def process_job(job: dict) -> dict:
         extraction = await extract_document(doc["file_name"], buffer, doc.get("mime_type", ""))
         timings["extraction_s"] = round(time.perf_counter() - t_ext, 4)
         timings.update({f"ext_{k}": v for k, v in extraction.timings.items()})
+        chapters = detect_chapters(
+            extraction.pages,
+            extraction.outline,
+            page_count=max((page.page_number for page in extraction.pages), default=0),
+        )
+        timings["chapter_count"] = len(chapters)
 
         if not extraction.full_text.strip():
             raise RuntimeError("No readable text content extracted from document.")
@@ -223,6 +230,7 @@ async def process_job(job: dict) -> dict:
             chunk_size=settings.chunk_size,
             chunk_overlap=settings.chunk_overlap,
             tokenizer_name=settings.chunk_tokenizer,
+            chapters=chapters,
         )
         timings["chunking_s"] = round(time.perf_counter() - t_chunk, 4)
         timings["chunk_count"] = len(chunks)
@@ -236,7 +244,7 @@ async def process_job(job: dict) -> dict:
             raise RuntimeError("Failed to generate chunks.")
 
         # 3b. Key-concept glossary (best-effort enhancement — never blocks
-        # ingestion; requires AI_PROVIDER_EGRESS_ENABLED and GEMINI_API_KEY)
+        # ingestion; requires AI_PROVIDER_EGRESS_ENABLED and SARVAM_API_KEY)
         try:
             concepts = await extract_concepts(extraction.full_text, doc["file_name"])
             if concepts:
@@ -272,6 +280,19 @@ async def process_job(job: dict) -> dict:
             await cur.execute(
                 "DELETE FROM document_chunks WHERE document_id = %s;", (doc_id,)
             )
+            await cur.execute("DELETE FROM document_chapters WHERE document_id = %s;", (doc_id,))
+            chapter_ids: dict[int, str] = {}
+            for chapter in chapters:
+                await cur.execute(
+                    """INSERT INTO document_chapters
+                       (document_id, chapter_index, title, start_page, end_page, detection_method)
+                       VALUES (%s,%s,%s,%s,%s,%s) RETURNING id;""",
+                    (doc_id, chapter.chapter_index, chapter.title, chapter.start_page,
+                     chapter.end_page, chapter.detection_method),
+                )
+                inserted_chapter = await cur.fetchone()
+                if inserted_chapter:
+                    chapter_ids[chapter.chapter_index] = str(inserted_chapter["id"])
             for i in range(0, len(chunks), batch_size):
                 batch_chunks = chunks[i : i + batch_size]
                 batch_embs = embeddings[i : i + batch_size]
@@ -281,12 +302,12 @@ async def process_job(job: dict) -> dict:
                     clean_text = (chunk.raw_content or "").replace("\x00", "")
                     await cur.execute(
                         """INSERT INTO document_chunks (
-                            document_id, chunk_index, total_chunks, raw_content,
+                            document_id, chapter_id, chunk_index, total_chunks, raw_content,
                             page_start, page_end, paragraph_id, chunk_type, char_start, char_end,
                             file_name, title, stream, semester, section, subject, module, embedding_local
-                        ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::vector(384));""",
+                        ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::vector(384));""",
                         (
-                            doc_id, chunk.chunk_index, chunk.total_chunks, clean_text,
+                            doc_id, chapter_ids.get(chunk.chapter_index), chunk.chunk_index, chunk.total_chunks, clean_text,
                             chunk.page_start, chunk.page_end, chunk.paragraph_id,
                             chunk.chunk_type, chunk.char_start, chunk.char_end,
                             chunk.file_name, chunk.title, chunk.stream, chunk.semester,

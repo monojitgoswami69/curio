@@ -12,6 +12,7 @@ import {
   vector,
   index,
   unique,
+  check,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
@@ -131,6 +132,27 @@ export const documents = pgTable('documents', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
 });
 
+/** Detected chapter outline for a document; page ranges are one-based. */
+export const documentChapters = pgTable(
+  'document_chapters',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    documentId: uuid('document_id')
+      .references(() => documents.id, { onDelete: 'cascade' })
+      .notNull(),
+    chapterIndex: integer('chapter_index').notNull(),
+    title: varchar('title', { length: 255 }).notNull(),
+    startPage: integer('start_page').notNull(),
+    endPage: integer('end_page').notNull(),
+    detectionMethod: varchar('detection_method', { length: 40 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    unique('document_chapters_document_index_key').on(table.documentId, table.chapterIndex),
+    index('idx_document_chapters_doc_page').on(table.documentId, table.startPage, table.endPage),
+  ]
+);
+
 /**
  * 4. Document Chunks (pgvector Vector Store + Full-Text Search)
  */
@@ -141,6 +163,7 @@ export const documentChunks = pgTable(
     documentId: uuid('document_id')
       .references(() => documents.id, { onDelete: 'cascade' })
       .notNull(),
+    chapterId: uuid('chapter_id').references(() => documentChapters.id, { onDelete: 'set null' }),
     chunkIndex: integer('chunk_index').notNull(),
     totalChunks: integer('total_chunks').notNull(),
     rawContent: text('raw_content').notNull(),
@@ -164,6 +187,7 @@ export const documentChunks = pgTable(
   (table) => [
     index('idx_chunks_metadata').on(table.stream, table.semester, table.section, table.subject),
     index('idx_chunks_doc_id').on(table.documentId, table.chunkIndex),
+    index('idx_chunks_chapter').on(table.documentId, table.chapterId, table.chunkIndex),
     index('idx_chunks_embedding_local').using('hnsw', table.embeddingLocal.op('vector_cosine_ops')),
     index('idx_chunks_fts').using('gin', sql`to_tsvector('simple', ${table.rawContent})`),
   ]
@@ -386,12 +410,25 @@ export const flashcards = pgTable(
  */
 export const documentsRelations = relations(documents, ({ many }) => ({
   chunks: many(documentChunks),
+  chapters: many(documentChapters),
+}));
+
+export const documentChaptersRelations = relations(documentChapters, ({ one, many }) => ({
+  document: one(documents, {
+    fields: [documentChapters.documentId],
+    references: [documents.id],
+  }),
+  chunks: many(documentChunks),
 }));
 
 export const documentChunksRelations = relations(documentChunks, ({ one }) => ({
   document: one(documents, {
     fields: [documentChunks.documentId],
     references: [documents.id],
+  }),
+  chapter: one(documentChapters, {
+    fields: [documentChunks.chapterId],
+    references: [documentChapters.id],
   }),
 }));
 
@@ -555,13 +592,17 @@ export const assignments = pgTable(
     section: varchar('section', { length: 50 }).notNull(),
     questions: jsonb('questions').notNull(),
     numQuestions: integer('num_questions').notNull(),
+    opensAt: timestamp('opens_at', { withTimezone: true }),
     dueAt: timestamp('due_at', { withTimezone: true }),
+    resultRelease: varchar('result_release', { length: 20 }).default('immediate').notNull(),
+    resultsReleasedAt: timestamp('results_released_at', { withTimezone: true }),
     status: varchar('status', { length: 20 }).default('active').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
   (table) => [
     index('idx_assignments_created_by').on(table.createdBy, table.createdAt),
     index('idx_assignments_scope').on(table.stream, table.semester, table.section, table.subject),
+    check('assignments_result_release_check', sql`${table.resultRelease} IN ('immediate', 'after_close', 'manual')`),
   ]
 );
 

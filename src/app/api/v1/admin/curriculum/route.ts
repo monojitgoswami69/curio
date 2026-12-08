@@ -3,7 +3,7 @@ import { getAuthUser, requireRole } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { logAudit } from '@/lib/server/audit';
 import { deleteStorageFile } from '@/lib/server/storage';
-import { invalidateFilterCache } from '@/app/api/v1/filters/route';
+import { invalidateFilterCache } from '@/lib/server/filterCache';
 
 export async function POST(req: NextRequest) {
   try {

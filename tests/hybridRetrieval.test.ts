@@ -6,6 +6,19 @@ import { buildScopeClause, computeRRFScore, fuseCandidates } from '../src/lib/se
 import { rerankDocuments } from '../src/lib/server/rerankerClient';
 
 describe('Hybrid RAG Pipeline — RRF & Fusion', () => {
+  test('chapter selection is AND-ed into vector and keyword scope', () => {
+    const scope = buildScopeClause({
+      stream: 'CSE',
+      semester: '5',
+      section: null,
+      documentId: 'doc-1',
+      chapterId: 'chapter-1',
+    });
+    assert.match(scope.where, /c\.document_id = \$\d+/);
+    assert.match(scope.where, /c\.chapter_id = \$\d+/);
+    assert.deepEqual(scope.params, ['CSE', '5', '5', 'doc-1', 'chapter-1']);
+  });
+
   test('missing student section only permits General or unsectioned chunks', () => {
     const scope = buildScopeClause({ stream: 'CSE', semester: '5', section: null });
     assert.match(scope.where, /c\.section = 'General' OR c\.section IS NULL/);

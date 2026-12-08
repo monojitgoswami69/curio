@@ -8,15 +8,17 @@ export interface ChatFilter {
   document_id?: string;
   file_name?: string;
   module?: string;
+  chapter_id?: string;
 }
 
 interface ChatInputProps {
   onSendMessage: (text: string, filter?: ChatFilter) => void;
   isStreaming?: boolean;
   presetDocumentId?: string;
+  presetChapterId?: string;
 }
 
-export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: ChatInputProps) {
+export function ChatInput({ onSendMessage, isStreaming, presetDocumentId, presetChapterId }: ChatInputProps) {
   const [inputValue, setInputValue] = useState('');
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
@@ -29,6 +31,8 @@ export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: Chat
   >([]);
   const [subjectFilter, setSubjectFilter] = useState<string>('');
   const [materialFilter, setMaterialFilter] = useState<string>('');
+  const [chapters, setChapters] = useState<Array<{ id: string; chapter_index: number; title: string; start_page: number; end_page: number }>>([]);
+  const [chapterFilter, setChapterFilter] = useState<string>('');
 
   useEffect(() => {
     isListeningRef.current = isListening;
@@ -54,7 +58,31 @@ export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: Chat
         }
       })
       .catch((err) => console.warn('Failed to load chat filters:', err));
-  }, [presetDocumentId]);
+  }, [presetDocumentId, presetChapterId]);
+
+  useEffect(() => {
+    if (!materialFilter) {
+      setChapters([]);
+      setChapterFilter('');
+      return;
+    }
+    let cancelled = false;
+    api.documents.chapters(materialFilter)
+      .then((data) => {
+        if (cancelled) return;
+        const items = data.chapters || [];
+        setChapters(items);
+        const requestedChapter = materialFilter === presetDocumentId ? presetChapterId : undefined;
+        setChapterFilter(requestedChapter && items.some((chapter) => chapter.id === requestedChapter) ? requestedChapter : '');
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setChapters([]);
+          setChapterFilter('');
+        }
+      });
+    return () => { cancelled = true; };
+  }, [materialFilter, presetDocumentId, presetChapterId]);
 
   // Speech recognition initialization
   useEffect(() => {
@@ -154,14 +182,17 @@ export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: Chat
         filter.subject = subjectFilter;
       }
 
-      if (materialFilter && selectedFile) {
-        filter.document_id = selectedFile.document_id;
-        filter.file_name = selectedFile.file_name;
-        filter.module = selectedFile.module;
-        if (!filter.subject && selectedFile.subject) {
+      if (materialFilter) {
+        filter.document_id = materialFilter;
+        if (selectedFile) {
+          filter.file_name = selectedFile.file_name;
+          filter.module = selectedFile.module;
+        }
+        if (!filter.subject && selectedFile?.subject) {
           filter.subject = selectedFile.subject;
         }
       }
+      if (chapterFilter) filter.chapter_id = chapterFilter;
 
       onSendMessage(inputValue, filter);
       setInputValue('');
@@ -169,7 +200,7 @@ export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: Chat
     }
   };
 
-  const hasActiveFilters = Boolean(subjectFilter || materialFilter);
+  const hasActiveFilters = Boolean(subjectFilter || materialFilter || chapterFilter);
 
   return (
     <div className="absolute bottom-0 w-full z-40 font-chat bg-gradient-to-t from-[#f1f5f9] via-[#f1f5f9] to-transparent p-4 pt-6">
@@ -222,7 +253,10 @@ export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: Chat
             </span>
             <select
               value={materialFilter}
-              onChange={(e) => setMaterialFilter(e.target.value)}
+              onChange={(e) => {
+                setMaterialFilter(e.target.value);
+                setChapterFilter('');
+              }}
               disabled={isStreaming}
               className="absolute inset-0 opacity-0 cursor-pointer w-full h-full text-xs"
             >
@@ -238,6 +272,34 @@ export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: Chat
             </select>
           </div>
 
+          {chapters.length > 0 && (
+            <>
+              <span className="text-slate-300 select-none text-[11px]">/</span>
+              <div className="relative inline-flex items-center gap-0.5 group cursor-pointer max-w-[220px] shrink-0 hover:text-slate-900 transition-colors">
+                <span className={`font-medium text-xs truncate select-none ${chapterFilter ? 'text-blue-600 font-semibold' : 'text-slate-600'}`}>
+                  {chapterFilter
+                    ? `Chapter ${chapters.find((chapter) => chapter.id === chapterFilter)?.chapter_index}: ${chapters.find((chapter) => chapter.id === chapterFilter)?.title}`
+                    : 'All Chapters'}
+                </span>
+                <span className="material-symbols-outlined text-[15px] text-slate-400 pointer-events-none">expand_more</span>
+                <select
+                  aria-label="Filter by chapter"
+                  value={chapterFilter}
+                  onChange={(e) => setChapterFilter(e.target.value)}
+                  disabled={isStreaming}
+                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full text-xs"
+                >
+                  <option value="">All Chapters</option>
+                  {chapters.map((chapter) => (
+                    <option key={chapter.id} value={chapter.id}>
+                      Chapter {chapter.chapter_index}: {chapter.title} (pp. {chapter.start_page}–{chapter.end_page})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+
           {/* Direct Clear Cross Button */}
           {hasActiveFilters && (
             <button
@@ -245,6 +307,7 @@ export function ChatInput({ onSendMessage, isStreaming, presetDocumentId }: Chat
               onClick={() => {
                 setSubjectFilter('');
                 setMaterialFilter('');
+                setChapterFilter('');
               }}
               disabled={isStreaming}
               className="text-slate-400 hover:text-slate-700 p-0.5 ml-0.5 transition-colors cursor-pointer flex items-center shrink-0"

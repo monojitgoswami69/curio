@@ -11,7 +11,10 @@ export interface AssignmentQuestion {
   options: Array<{ label: string; text: string }>;
   correct_option?: string;
   explanation?: string;
+  source_chunk_ids?: string[];
+  supporting_evidence?: string;
 }
+export type AssignmentResultRelease = 'immediate' | 'after_close' | 'manual';
 export interface AssignmentSummary {
   id: string;
   title: string;
@@ -21,6 +24,8 @@ export interface AssignmentSummary {
   semester?: string;
   section?: string;
   num_questions: number;
+  opens_at?: string | null;
+  closes_at?: string | null;
   due_at?: string | null;
   created_at?: string | null;
   creator_name?: string;
@@ -29,6 +34,8 @@ export interface AssignmentSummary {
   submission_count?: number;
   avg_percentage?: number | null;
   status?: string;
+  result_release?: AssignmentResultRelease;
+  results_released?: boolean;
 }
 export interface MasteryData {
   subjects: Array<{ subject: string; mastery: number; attempts: number; correct_count: number; last_outcome: string | null }>;
@@ -126,7 +133,7 @@ export const api = {
     generate: (
       subject: string,
       num_questions = 5,
-      filters?: { document_id?: string; file_name?: string; module?: string }
+      filters?: { document_id?: string; file_name?: string; module?: string; chapter_id?: string; all_subjects?: boolean }
     ): Promise<QuizResponse> =>
       request('/quiz/generate', {
         method: 'POST',
@@ -173,6 +180,8 @@ export const api = {
       request(`/documents/${docId}`, { method: 'PATCH', body: JSON.stringify(data) }, 'admin'),
     getPreviewUrl: (docId: string): Promise<{ preview_url: string; title: string; file_name?: string; document_id?: string; provider?: string }> =>
       request(`/documents/${docId}/preview`, { method: 'GET' }),
+    chapters: (docId: string): Promise<{ document_id: string; total: number; chapters: Array<{ id: string; chapter_index: number; title: string; start_page: number; end_page: number; detection_method: string; chunk_count: number }> }> =>
+      request(`/documents/${docId}/chapters`, { method: 'GET' }),
     getDownloadUrl: (docId: string): Promise<{ download_url: string; title: string }> =>
       request(`/documents/${docId}/download`, { method: 'GET' }),
     download: async (docId: string, filename: string) => {
@@ -233,6 +242,7 @@ export const api = {
       document_id?: string;
       file_name?: string;
       module?: string;
+      chapter_id?: string;
     }): Promise<{ generated: number; cards: Flashcard[] }> =>
       request('/flashcards/generate', { method: 'POST', body: JSON.stringify(data) }),
     due: (subject?: string, limit = 20): Promise<{ cards: Flashcard[]; due_count: number }> => {
@@ -292,7 +302,9 @@ export const api = {
       num_questions?: number;
       document_id?: string;
       file_name?: string;
-    }): Promise<{ questions: AssignmentQuestion[]; num_questions: number }> =>
+      chapter_id?: string;
+      exclude_questions?: string[];
+    }): Promise<{ questions: AssignmentQuestion[]; num_questions: number; selected_chunk_count?: number }> =>
       request('/assignments/generate', { method: 'POST', body: JSON.stringify(data) }, 'admin'),
     create: (data: {
       title: string;
@@ -302,14 +314,26 @@ export const api = {
       semester: string;
       section: string;
       questions: AssignmentQuestion[];
+      opens_at?: string;
+      closes_at?: string;
       due_at?: string;
+      result_release?: AssignmentResultRelease;
     }): Promise<{ assignment_id: string; title: string; num_questions: number }> =>
       request('/assignments', { method: 'POST', body: JSON.stringify(data) }, 'admin'),
     get: (id: string): Promise<any> => request(`/assignments/${id}`, { method: 'GET' }, 'admin'),
     submit: (id: string, answers: Record<number, string>): Promise<any> =>
       request(`/assignments/${id}/submit`, { method: 'POST', body: JSON.stringify({ answers }) }),
     stats: (id: string): Promise<any> => request(`/assignments/${id}/stats`, { method: 'GET' }, 'admin'),
-    update: (id: string, data: { title?: string; description?: string; due_at?: string | null; status?: 'active' | 'closed' }): Promise<any> =>
+    update: (id: string, data: {
+      title?: string;
+      description?: string;
+      opens_at?: string | null;
+      closes_at?: string | null;
+      due_at?: string | null;
+      result_release?: AssignmentResultRelease;
+      release_results?: boolean;
+      status?: 'active' | 'closed';
+    }): Promise<any> =>
       request(`/assignments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, 'admin'),
     delete: (id: string): Promise<any> => request(`/assignments/${id}`, { method: 'DELETE' }, 'admin'),
   },

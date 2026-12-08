@@ -56,6 +56,21 @@ try {
     [doc, VEC]
   )).rows[0].id;
 
+  const foreignDoc = (await pool.query(
+    `INSERT INTO documents (title, file_name, storage_provider, stream, semester, section, subject, uploaded_by, uploader_email, status)
+     VALUES ('Foreign Scope Doc', 'foreign.pdf', 'local', 'ece', '1', 'ece1', 'Physics', $1, 'admin@curio.test', 'ready') RETURNING id`,
+    [admin.data.uid]
+  )).rows[0].id;
+  const facultyFilters = await call('/filters', { cookie: facCookie });
+  check(
+    'faculty filter catalog excludes unassigned course data',
+    facultyFilters.status === 200 &&
+      facultyFilters.data.files.some((f) => String(f.document_id) === String(doc)) &&
+      !facultyFilters.data.files.some((f) => String(f.document_id) === String(foreignDoc)) &&
+      !facultyFilters.data.streams.some((s) => String(s).toLowerCase() === 'ece') &&
+      !facultyFilters.data.subjects.some((s) => String(s).toLowerCase() === 'physics')
+  );
+
   // quiz lifecycle
   const questions = [
     { id: 1, question: 'Q1?', options: [{ label: 'A', text: 'x' }, { label: 'B', text: 'y' }, { label: 'C', text: 'z' }, { label: 'D', text: 'w' }], correct_option: 'A', explanation: '' },
@@ -102,10 +117,14 @@ try {
     await pool.query(`INSERT INTO chat_messages (session_id, role, content, created_at) VALUES ('chat_int', 'user', $1, NOW() - ($2 || ' mins')::interval)`, [`msg ${i}`, String(20 - i)]);
   }
   const page1 = await call('/sessions/chat_int/messages?limit=10', { cookie: studentCookie });
-  check('pagination: latest page', page1.status === 200 && page1.data.messages.length === 10 && page1.data.has_more === true, `n=${page1.data.messages.length} hasMore=${page1.data.has_more}`);
-  check('pagination: ascending page 1', page1.data.messages[0].content === 'msg 5' && page1.data.messages[9].content === 'msg 14');
-  const page2 = await call(`/sessions/chat_int/messages?limit=10&before=${encodeURIComponent(page1.data.oldest_created_at)}`, { cookie: studentCookie });
-  check('pagination: older page', page2.status === 200 && page2.data.messages.length === 4 && page2.data.messages[0].content === 'msg 1', `n=${page2.data.messages.length}`);
+  const page1Messages = page1.data?.messages || [];
+  check('pagination: latest page', page1.status === 200 && page1Messages.length === 10 && page1.data?.has_more === true, `HTTP ${page1.status}; n=${page1Messages.length}; detail=${page1.data?.detail || 'none'}`);
+  check('pagination: ascending page 1', page1Messages[0]?.content === 'msg 5' && page1Messages[9]?.content === 'msg 14');
+  const page2 = page1.data?.oldest_created_at
+    ? await call(`/sessions/chat_int/messages?limit=10&before=${encodeURIComponent(page1.data.oldest_created_at)}`, { cookie: studentCookie })
+    : { status: 0, data: null };
+  const page2Messages = page2.data?.messages || [];
+  check('pagination: older page', page2.status === 200 && page2Messages.length === 4 && page2Messages[0]?.content === 'msg 1', `HTTP ${page2.status}; n=${page2Messages.length}; detail=${page2.data?.detail || 'none'}`);
 
   // token revocation: logout invalidates the cookie
   await call('/auth/logout', { method: 'POST', cookie: studentCookie });

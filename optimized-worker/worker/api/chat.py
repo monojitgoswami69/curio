@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 import random
 import time
 from collections import defaultdict, deque
 from datetime import datetime
 from typing import Any, AsyncIterator, Optional
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 from fastapi import APIRouter, Depends, Request
@@ -23,6 +22,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .. import db
+from ..sarvam import deepseek_model, reasoning_effort, sarvam_api_key, wait_for_sarvam_request_slot
 from .auth import require_current_user
 from .embeddings import embed_one
 from .scope import get_dashboard_grants
@@ -41,8 +41,6 @@ SYSTEM_PROMPT = """You are Curio, an expert Socratic tutor for college students.
 6. Use clear Markdown and keep guiding questions concise."""
 _rate_events: dict[str, deque[float]] = defaultdict(deque)
 MAX_QUERY_REQUEST_BYTES = 512 * 1024
-
-
 async def _json_object(request: Request) -> dict[str, Any]:
     chunks: list[bytes] = []
     size = 0
@@ -86,8 +84,8 @@ def _err(detail: str, status: int, headers: Optional[dict[str, str]] = None) -> 
 def _scope(user: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
     if user.get("role") == "student":
         # Student scope is loaded from the database by _resolved_scope.
-        return {"student": True, "subject": _not_all(body.get("subject"), "All Subjects"), "module": body.get("module"), "file_name": body.get("file_name"), "document_id": body.get("document_id")}
-    return {"stream": _not_all(body.get("stream"), "All"), "semester": _not_all(body.get("semester"), "All"), "section": _not_all(body.get("section"), "All"), "subject": _not_all(body.get("subject"), "All Subjects"), "module": body.get("module"), "file_name": body.get("file_name"), "document_id": body.get("document_id")}
+        return {"student": True, "subject": _not_all(body.get("subject"), "All Subjects"), "module": body.get("module"), "file_name": body.get("file_name"), "document_id": body.get("document_id"), "chapter_id": body.get("chapter_id")}
+    return {"stream": _not_all(body.get("stream"), "All"), "semester": _not_all(body.get("semester"), "All"), "section": _not_all(body.get("section"), "All"), "subject": _not_all(body.get("subject"), "All Subjects"), "module": body.get("module"), "file_name": body.get("file_name"), "document_id": body.get("document_id"), "chapter_id": body.get("chapter_id")}
 
 
 def _not_all(value: Any, sentinel: str) -> Any:
@@ -96,6 +94,11 @@ def _not_all(value: Any, sentinel: str) -> Any:
 
 async def _resolved_scope(user: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
     scope = _scope(user, body)
+    if scope.get("chapter_id"):
+        try:
+            UUID(str(scope["chapter_id"]))
+        except (ValueError, TypeError, AttributeError):
+            raise LookupError("Chapter not found")
     if user.get("role") == "student":
         rows = await db.query("SELECT stream, sem, section FROM student_users WHERE id=%s LIMIT 1", (user["uid"],))
         if not rows:
@@ -135,6 +138,9 @@ def _where(scope: dict[str, Any]) -> tuple[str, list[Any]]:
             terms.append("LOWER(c.file_name)=LOWER(%s)"); args.append(val)
         else:
             terms.append("c.document_id=%s"); args.append(val)
+    if scope.get("chapter_id"):
+        terms.append("c.chapter_id=%s")
+        args.append(scope["chapter_id"])
     assignments = scope.get("assignments")
     if assignments is not None:
         allowed=[]
@@ -172,10 +178,10 @@ async def _retrieve(query_text: str, scope: dict[str, Any], top_k: int) -> tuple
     ), stats AS (
       SELECT (SELECT COUNT(*) FROM vs) vector_count,(SELECT COUNT(*) FROM ts) keyword_count,(SELECT COUNT(*) FROM fused) fused_count
     )
-    SELECT c.id,c.document_id,c.chunk_index,c.total_chunks,c.raw_content,c.page_start,c.page_end,c.paragraph_id,c.chunk_type,
+    SELECT c.id,c.document_id,c.chapter_id,dc.chapter_index,dc.title AS chapter_title,c.chunk_index,c.total_chunks,c.raw_content,c.page_start,c.page_end,c.paragraph_id,c.chunk_type,
       c.char_start,c.char_end,c.file_name,c.title,c.stream,c.semester,c.section,c.subject,c.module,
       f.similarity,f.text_score,f.rrf_score,f.v_rank,f.t_rank,st.vector_count,st.keyword_count,st.fused_count
-    FROM fused f JOIN document_chunks c ON c.id=f.id CROSS JOIN stats st ORDER BY f.rrf_score DESC,f.similarity DESC LIMIT %s"""
+    FROM fused f JOIN document_chunks c ON c.id=f.id LEFT JOIN document_chapters dc ON dc.id=c.chapter_id CROSS JOIN stats st ORDER BY f.rrf_score DESC,f.similarity DESC LIMIT %s"""
     args = [vector, vector, *params, vector, query_text, query_text, *params, query_text, max(1, min(top_k, 50))]
     rows = await db.query(sql, args)
     first = rows[0] if rows else {}
@@ -184,15 +190,11 @@ async def _retrieve(query_text: str, scope: dict[str, Any], top_k: int) -> tuple
 
 
 async def _llm_stream(message: str, excerpts: list[dict[str, Any]], history: list[dict[str, str]], first: bool) -> AsyncIterator[str]:
-    """Stream Gemini output while keeping retrieved text in the untrusted user payload."""
+    """Stream DeepSeek output with retrieved text kept untrusted."""
     settings = get_settings()
     if not settings.ai_provider_egress_enabled:
         raise RuntimeError("AI provider calls are disabled. Set AI_PROVIDER_EGRESS_ENABLED=true to enable them.")
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key or key.startswith(("dummy", "your_")):
-        raise RuntimeError("GEMINI_API_KEY is not configured. Cannot process chat requests.")
 
-    model = os.environ.get("GEMINI_MODEL_CHAT") or os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
     system = SYSTEM_PROMPT
     if first:
         system += "\n\nThis is the first message in a study session. End with a short descriptive title in this exact format: <!-- SESSION_NAME: Topic Name -->."
@@ -203,29 +205,42 @@ async def _llm_stream(message: str, excerpts: list[dict[str, Any]], history: lis
         "Return valid citations only in the exact [[#n]] format.\n\n"
         + json.dumps({"question": message, "course_excerpts": excerpts}, ensure_ascii=False)
     )
-    contents = [
-        {"role": "model" if turn.get("role") == "assistant" else "user", "parts": [{"text": turn.get("content", "")}]}
-        for turn in history if turn.get("role") in ("assistant", "user") and turn.get("content", "").strip()
-    ]
-    contents.append({"role": "user", "parts": [{"text": user_payload}]})
+    key = sarvam_api_key()
+    model = deepseek_model()
+    effort = reasoning_effort()
+    messages = [{"role": "system", "content": system}]
+    messages.extend(
+        {"role": turn["role"], "content": turn["content"]}
+        for turn in history
+        if turn.get("role") in ("assistant", "user") and turn.get("content", "").strip()
+    )
+    messages.append({"role": "user", "content": user_payload})
     request_body = {
-        "systemInstruction": {"parts": [{"text": system}]},
-        "contents": contents,
-        "generationConfig": {"temperature": 0.7, "maxOutputTokens": 2048},
+        "model": model,
+        "messages": messages,
+        "temperature": 0.7,
+        "max_tokens": 2048,
+        "reasoning_effort": effort,
+        "stream": True,
     }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent"
     timeout = httpx.Timeout(connect=10.0, read=90.0, write=20.0, pool=10.0)
     emitted = False
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             for attempt in range(3):
                 retry = False
-                async with client.stream("POST", url, params={"alt": "sse", "key": key}, json=request_body) as response:
-                    if response.status_code in (429, 503) and attempt < 2:
+                await wait_for_sarvam_request_slot()
+                async with client.stream(
+                    "POST",
+                    "https://api.sarvam.ai/v2/chat/completions",
+                    headers={"api-subscription-key": key},
+                    json=request_body,
+                ) as response:
+                    if response.status_code in (429, 502, 503, 504) and attempt < 2:
                         retry = True
                     else:
                         if response.status_code >= 400:
-                            raise RuntimeError(f"Gemini chat request failed (HTTP {response.status_code}).")
+                            raise RuntimeError(f"Sarvam DeepSeek chat request failed (HTTP {response.status_code}).")
                         async for line in response.aiter_lines():
                             if not line.startswith("data:"):
                                 continue
@@ -234,46 +249,22 @@ async def _llm_stream(message: str, excerpts: list[dict[str, Any]], history: lis
                                 continue
                             try:
                                 payload = json.loads(raw)
-                                parts = payload.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-                            except (json.JSONDecodeError, AttributeError, IndexError, TypeError):
+                                choices = payload.get("choices") or []
+                            except (json.JSONDecodeError, AttributeError, TypeError):
                                 continue
-                            for part in parts:
-                                delta = part.get("text") if isinstance(part, dict) else None
-                                if delta:
+                            for choice in choices:
+                                delta = (choice.get("delta") or {}).get("content")
+                                # Keep reasoning_content private; only show final answer text.
+                                if isinstance(delta, str) and delta:
                                     emitted = True
                                     yield delta
                         return
                 if retry:
                     await asyncio.sleep((0.75 * (2 ** attempt)) + random.random() * 0.2)
-    except Exception as gemini_error:
-        fallback_base = os.environ.get("LLM_FALLBACK_URL", "").rstrip("/")
-        if emitted or not fallback_base:
-            raise
-        fallback_model = os.environ.get("LLM_FALLBACK_MODEL", "local-model")
-        fallback_messages = [{"role": "system", "content": system}]
-        fallback_messages.extend({"role": "assistant" if turn.get("role") == "assistant" else "user", "content": turn.get("content", "")} for turn in history if turn.get("role") in ("assistant", "user"))
-        fallback_messages.append({"role": "user", "content": user_payload})
-        fallback_timeout = float(os.environ.get("LLM_FALLBACK_TIMEOUT_MS", "60000")) / 1000
-        try:
-            async with httpx.AsyncClient(timeout=fallback_timeout) as client:
-                async with client.stream("POST", f"{fallback_base}/chat/completions", json={"model": fallback_model, "messages": fallback_messages, "stream": True}) as response:
-                    if response.status_code >= 400:
-                        raise RuntimeError(f"Fallback chat request failed (HTTP {response.status_code}).")
-                    async for line in response.aiter_lines():
-                        if not line.startswith("data:"):
-                            continue
-                        raw = line[5:].strip()
-                        if not raw or raw == "[DONE]":
-                            continue
-                        try:
-                            payload = json.loads(raw)
-                            delta = payload.get("choices", [{}])[0].get("delta", {}).get("content")
-                        except (json.JSONDecodeError, AttributeError, IndexError, TypeError):
-                            continue
-                        if delta:
-                            yield delta
-        except Exception as fallback_error:
-            raise RuntimeError("Chat generation failed through Gemini and configured fallback.") from fallback_error
+    except Exception as deepseek_error:
+        if emitted:
+            raise RuntimeError("Sarvam DeepSeek stream failed after answer output began.") from deepseek_error
+        raise
 
 
 def _cited(answer: str, sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -350,7 +341,7 @@ async def chat_stream(request: Request, user: dict = Depends(require_current_use
     try: scope=await _resolved_scope(user,body)
     except LookupError as e: return _err(str(e),404)
     hits,_=await _retrieve(message,scope,_top_k(body.get("top_k"),12,20))
-    sources=[{"n":i+1,"chunk_id":str(c["id"]),"document_id":str(c["document_id"]),"title":c.get("title") or c.get("file_name"),"file_name":c.get("file_name"),"page":c.get("page_start"),"paragraph_id":c.get("paragraph_id"),"subject":c.get("subject") or "General","stream":c.get("stream") or "General","semester":c.get("semester") or "General","section":c.get("section") or "General","chunk_type":c.get("chunk_type") or "text","similarity":round(c.get("similarity") or 0,3)} for i,c in enumerate(hits)]
+    sources=[{"n":i+1,"chunk_id":str(c["id"]),"document_id":str(c["document_id"]),"chapter_id":str(c["chapter_id"]) if c.get("chapter_id") else None,"chapter_index":c.get("chapter_index"),"chapter_title":c.get("chapter_title"),"title":c.get("title") or c.get("file_name"),"file_name":c.get("file_name"),"page":c.get("page_start"),"paragraph_id":c.get("paragraph_id"),"subject":c.get("subject") or "General","stream":c.get("stream") or "General","semester":c.get("semester") or "General","section":c.get("section") or "General","chunk_type":c.get("chunk_type") or "text","similarity":round(c.get("similarity") or 0,3)} for i,c in enumerate(hits)]
     context=[{"ordinal":i+1,"file_name":c.get("file_name"),"page":c.get("page_start") or 1,"document_id":str(c.get("document_id")),"text":c.get("raw_content","")} for i,c in enumerate(hits)]
     query_log_id=None
     # query_logs.user_id references student_users; dashboard accounts do not

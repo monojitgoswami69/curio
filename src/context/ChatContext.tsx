@@ -21,7 +21,7 @@ interface ChatContextValue {
   loadOlderMessages: (chatId: string) => Promise<void>;
   handleSendMessage: (
     text: string,
-    contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string },
+    contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string; chapter_id?: string },
     options?: { regenerate?: boolean }
   ) => Promise<void>;
   handleRegenerate: () => Promise<void>;
@@ -278,7 +278,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const handleSendMessage = async (
     text: string,
-    contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string },
+    contextFilter?: { document_id?: string; subject?: string; file_name?: string; module?: string; chapter_id?: string },
     options?: { regenerate?: boolean }
   ) => {
     if (!text.trim() || isStreaming) return;
@@ -352,6 +352,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           file_name: contextFilter?.file_name,
           subject: contextFilter?.subject,
           module: contextFilter?.module,
+          chapter_id: contextFilter?.chapter_id,
         }),
       });
 

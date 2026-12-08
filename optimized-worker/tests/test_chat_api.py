@@ -19,6 +19,19 @@ chat = importlib.import_module("worker.api.chat")
 
 
 class ChatApiTests(unittest.TestCase):
+    def test_chapter_scope_restricts_the_same_chunk_query(self):
+        where, params = chat._where({"document_id": "doc-1", "chapter_id": "chapter-1"})
+        self.assertIn("c.document_id=%s", where)
+        self.assertIn("c.chapter_id=%s", where)
+        self.assertEqual(params, ["doc-1", "chapter-1"])
+
+    def test_invalid_chapter_scope_is_rejected_before_database_work(self):
+        with self.assertRaises(LookupError):
+            asyncio.run(chat._resolved_scope(
+                {"uid": "u1", "role": "student", "scope": "student"},
+                {"chapter_id": "not-a-uuid"},
+            ))
+
     def test_citations_only_include_ordinals_actually_emitted(self):
         sources = [
             {"n": 1, "chunk_id": "a", "document_id": "d1", "page": 2},
