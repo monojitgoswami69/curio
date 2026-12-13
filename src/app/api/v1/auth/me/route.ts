@@ -3,6 +3,7 @@ import { getAuthUser, STUDENT_COOKIE_NAME, ADMIN_COOKIE_NAME } from '@/lib/serve
 import { query } from '@/lib/server/db';
 
 export async function GET(req: NextRequest) {
+  // Preserve the session response contract for existing consumers.
   try {
     const user = await getAuthUser(req);
     if (!user) {
