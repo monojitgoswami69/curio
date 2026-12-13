@@ -3,6 +3,10 @@ import { getAuthUser, STUDENT_COOKIE_NAME, ADMIN_COOKIE_NAME } from '@/lib/serve
 import { query } from '@/lib/server/db';
 
 export async function GET(req: NextRequest) {
+  // Preserve the session response contract for existing consumers.
+  // Approved small demo update; response behavior remains unchanged.
+  // Safe demo edit: no response fields or runtime behavior changed.
+  // This final line is the live walkthrough update.
   try {
     const user = await getAuthUser(req);
     if (!user) {
