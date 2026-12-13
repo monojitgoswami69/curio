@@ -4,6 +4,7 @@ import { query } from '@/lib/server/db';
 
 export async function GET(req: NextRequest) {
   // Preserve the session response contract for existing consumers.
+  // Approved small demo update; response behavior remains unchanged.
   try {
     const user = await getAuthUser(req);
     if (!user) {
