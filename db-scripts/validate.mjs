@@ -2,7 +2,7 @@
 
 /**
  * Database Verification & Validation Script
- * Verifies database connection, extensions, all 10 application tables, row counts, and indexes.
+ * Verifies database connection, extensions, all 23 application tables, row counts, and indexes.
  *
  * Usage: npm run db:validate (or npm run db:verify)
  */
@@ -99,6 +99,7 @@ async function validate() {
       'student_users',
       'documents',
       'document_chunks',
+      'document_chapters',
       'chat_sessions',
       'chat_messages',
       'quiz_results',
@@ -113,6 +114,7 @@ async function validate() {
       'query_logs',
       'query_citations',
       'ingestion_jobs',
+      'notifications',
       'audit_logs',
     ];
 

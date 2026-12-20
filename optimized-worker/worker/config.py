@@ -44,7 +44,6 @@ class Settings(BaseSettings):
 
     # Worker
     poll_interval_ms: int = Field(default=5000, alias="POLL_INTERVAL_MS")
-    max_attempts: int = Field(default=3, alias="MAX_ATTEMPTS")
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore", "hide_input_in_errors": True}
 

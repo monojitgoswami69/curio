@@ -15,14 +15,6 @@ export interface CurriculumEntry {
   sections: string[];
 }
 
-export interface DepartmentMeta {
-  code: string;
-  fullName: string;
-  courseCode: string;
-  batches: string[];
-  activeSessions: string[];
-}
-
 // MAKAUT Standard First Year (Semesters 1 & 2)
 const SEM12_GROUP_A = {
   1: [
@@ -150,61 +142,4 @@ export function getDefaultCurriculumEntries(): CurriculumEntry[] {
   }
 
   return entries;
-}
-
-/**
- * Build curriculum map { stream: { semester: [subjects] } }
- */
-export function getDefaultCurriculumMap(): Record<string, Record<string, string[]>> {
-  const entries = getDefaultCurriculumEntries();
-  const map: Record<string, Record<string, string[]>> = {};
-
-  for (const e of entries) {
-    if (!map[e.stream]) map[e.stream] = {};
-    map[e.stream][e.semester] = e.subjects;
-  }
-
-  return map;
-}
-
-/**
- * Extract distinct metadata for streams and sections
- */
-export function getDefaultMetadata(): {
-  streams: string[];
-  semesters: string[];
-  sections: string[];
-  allSubjects: string[];
-  departments: DepartmentMeta[];
-} {
-  const rawData = getRawCurriculumData();
-  const entries = getDefaultCurriculumEntries();
-
-  const streams = Array.from(new Set(entries.map((e) => e.stream))).sort();
-  const semesters = Array.from(new Set(entries.map((e) => e.semester))).sort(
-    (a, b) => parseInt(a) - parseInt(b)
-  );
-  const sections = Array.from(new Set(entries.flatMap((e) => e.sections))).sort();
-  const allSubjects = Array.from(new Set(entries.flatMap((e) => e.subjects))).sort();
-
-  const departments: DepartmentMeta[] = [];
-  if (rawData && rawData.departments) {
-    for (const [dept, info] of Object.entries<any>(rawData.departments)) {
-      departments.push({
-        code: dept.toLowerCase(),
-        fullName: info.full_name || dept,
-        courseCode: info.course_code || '',
-        batches: info.batches || [],
-        activeSessions: info.active_sessions || [],
-      });
-    }
-  }
-
-  return {
-    streams,
-    semesters,
-    sections,
-    allSubjects,
-    departments,
-  };
 }

@@ -182,7 +182,8 @@ export const documentChunks = pgTable(
     section: varchar('section', { length: 50 }),
     subject: varchar('subject', { length: 200 }),
     module: varchar('module', { length: 200 }),
-    // Local E5-small embeddings (written by optimized-worker, read by hybridRetrieval)
+    // E5-small-v2 vectors written by optimized-worker; read by the Python
+    // retriever and by the Next.js fallback
     embeddingLocal: vector('embedding_local', { dimensions: 384 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
@@ -464,9 +465,9 @@ export const queryCitationsRelations = relations(queryCitations, ({ one }) => ({
 }));
 
 /**
- * 9c. Ingestion Jobs — DB-backed job queue consumed by the long-running
- * ingestion worker (deployed separately, e.g. on Render). The Next.js app
- * enqueues; the worker claims via FOR UPDATE SKIP LOCKED and processes.
+ * 9c. Ingestion Jobs — DB-backed job queue. The backend's API (or the Next.js
+ * fallback) enqueues; the ingestion consumer in the same deployment claims
+ * jobs via FOR UPDATE SKIP LOCKED and processes them.
  */
 export const ingestionJobs = pgTable(
   'ingestion_jobs',

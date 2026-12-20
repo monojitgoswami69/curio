@@ -18,19 +18,12 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 WORKER_API_URL = os.environ.get("LOCAL_EMBEDDING_URL") or "http://127.0.0.1:8100"
-TIMEOUT_S = 120.0
 CURIO_API_KEY = os.environ.get("CURIO_API_KEY", "")
 
 
 def get_service_url() -> str:
     """Return the sibling API's local embedding URL."""
     return os.environ.get("LOCAL_EMBEDDING_URL", WORKER_API_URL)
-
-
-def set_service_url(url: str) -> None:
-    """Override the sibling API URL for tests and local development."""
-    global WORKER_API_URL
-    WORKER_API_URL = url
 
 
 def format_vector(values) -> str:
@@ -124,27 +117,3 @@ async def embed_texts_via_service(
     )
 
     return all_embeddings
-
-
-async def embed_single_via_service(text: str, is_query: bool = True) -> list[float]:
-    """Get a single embedding from the sibling unified API process."""
-    url = get_service_url()
-    async with httpx.AsyncClient() as client:
-        resp = await client.post(
-            f"{url}/embed",
-            json={"text": text, "is_query": is_query},
-            headers={"X-Curio-API-Key": CURIO_API_KEY} if CURIO_API_KEY else None,
-            timeout=TIMEOUT_S,
-        )
-
-    if resp.status_code != 200:
-        raise RuntimeError(
-            f"Embedding service returned {resp.status_code}: {resp.text}"
-        )
-
-    return resp.json()["embedding"]
-
-
-def get_model_dim() -> int:
-    """Return the embedding dimension (384 for E5-small)."""
-    return 384

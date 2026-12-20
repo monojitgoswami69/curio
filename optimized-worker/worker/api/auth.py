@@ -118,12 +118,3 @@ async def require_current_user(request: Request) -> dict[str, Any]:
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     return user
-
-
-async def get_current_user(request: Request) -> dict[str, Any]:
-    """FastAPI dependency returning the verified JWT claims dictionary."""
-    return await require_current_user(request)
-
-
-def require_role(user: Optional[dict[str, Any]], allowed_roles: list[str]) -> bool:
-    return bool(user and (user.get("role") == "admin" or user.get("role") in allowed_roles))

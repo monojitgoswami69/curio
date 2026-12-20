@@ -1,12 +1,13 @@
 /**
- * Neon PostgreSQL Client — fastest configuration.
+ * PostgreSQL access for the web app.
  *
- * query() uses @neondatabase/serverless neon() HTTP driver via sql.query().
- * Each query is a stateless HTTP fetch to Neon's proxy — ~50ms vs 1-6s for
- * a new TCP+TLS connection. No connection pool, no cold-start overhead.
+ * query() chooses a driver from DATABASE_URL: Neon hosts use the
+ * @neondatabase/serverless HTTP driver, where each statement is a stateless
+ * HTTPS request; every other host, including local Docker, uses a `pg` Pool.
  *
- * getDbPool() retains a pg.Pool for legacy/Drizzle-drizzle(node-postgres) consumers.
- * Standalone scripts in db-scripts/ use pg directly (fine for one-off runs).
+ * getDbPool() provides that Pool. transaction() needs it because a transaction
+ * must hold one connection, which the HTTP driver cannot do. Standalone
+ * scripts in db-scripts/ use `pg` directly.
  */
 
 import { Pool, PoolClient, PoolConfig } from 'pg';
