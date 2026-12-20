@@ -2,16 +2,15 @@ node_modules
 .next
 .venv
 optimized-worker/.venv
-benchmark/legacy_embedding_service/.venv
 __pycache__
 *.pyc
 .git
 .github
 benchmark
 .storage
+backups
 .env.local
 *.tsbuildinfo
-test-material
 /OpenStax University Physics Volume 1.pdf
 /OpenStax Calculus Volume 1.pdf
 /OpenStax Chemistry 2e.pdf

@@ -359,12 +359,7 @@ async def main_loop() -> None:
             await cleanup_old_data()
             job = await claim_next_job()
             if job:
-                timings = await process_job(job)
-                if settings.benchmark_mode:
-                    results_dir = Path(__file__).parent.parent.parent / "benchmark" / "results"
-                    results_dir.mkdir(parents=True, exist_ok=True)
-                    with open(results_dir / "ingestion-timings.jsonl", "a", encoding="utf-8") as f:
-                        f.write(json.dumps(timings) + "\n")
+                await process_job(job)
             else:
                 await asyncio.sleep(poll_ms / 1000)
         except KeyboardInterrupt:

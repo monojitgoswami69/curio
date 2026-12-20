@@ -185,12 +185,10 @@ curio/
 │       ├── embeddings.py           # Loopback embedding client for the consumer
 │       ├── quiz_context.py, sarvam.py, db.py, storage.py
 │       └── config.py               # Consumer settings
-├── benchmark/                      # Research artifacts (section 14)
 ├── db-scripts/                     # Seed, validate, clear, reset, backup, concept backfill
 ├── drizzle/                        # Migrations 0000-0009 and Drizzle snapshots
 ├── scripts/                        # local-demo.sh, run-integration.sh
 ├── tests/                          # Node unit tests and integration checks
-├── test-material/                  # Sample PDFs used by benchmark scripts
 ├── docker-compose.yml              # Local stack: postgres, db-init, ai-backend, web
 ├── Dockerfile                      # Web image for Compose (runs next dev)
 ├── render.yaml, heroku.yml         # Backend deployment manifests
@@ -308,7 +306,6 @@ Copy `.env.example` to `.env.local`. `optimized-worker/.env.example` is the back
 | `POLL_INTERVAL_MS` | Python consumer | `5000` | Idle poll interval of the consumer |
 | `MAX_ATTEMPTS` | none | `3` | Defined in `optimized-worker/worker/config.py` but not read; the retry budget is the job's `max_attempts` column (default 3) |
 | `LOG_RETENTION_MONTHS` | Python consumer | `18` | Age at which `query_logs` are pruned; `audit_logs` are kept for at least 36 months |
-| `BENCHMARK_MODE` | Python consumer | `false` | Append per-job timings to a log file under `benchmark/results/` |
 | `PORT` | Python supervisor | host-provided | Listening port on hosted platforms |
 | `EMBEDDING_PORT` | Python supervisor | `8100` | Port when `PORT` is not set |
 | `CURIO_BIND_HOST` | Python supervisor | `0.0.0.0` | Bind address of the API process; `scripts/local-demo.sh` uses `127.0.0.1` |
@@ -560,11 +557,10 @@ Rate limits below are those of the Python backend; the Next.js fallback handlers
 - **The fallback reranker is inert.** `RERANKER_ENABLED=true` makes the fallback call a `/rerank` endpoint on the embedding service. The unified backend has no such endpoint, so the call fails and the result is used without reranking.
 - **Dead setting.** `MAX_ATTEMPTS` is defined in `optimized-worker/worker/config.py` but nothing reads it; the retry budget is the `ingestion_jobs.max_attempts` column.
 - **Names kept for existing data.** The database name `siksha_saathi`, the Compose volume `siksha_pgdata`, the default R2 bucket `siksha-saathi`, the session cookie names and the seed admin lookup all predate the Curio name. They are unchanged so stored files, volumes and sessions keep working; renaming them needs a separate data migration. The seed also reuses an existing `admin@sikshasaathi.in` account in place of creating a second admin.
-- **Archived embedding service.** `benchmark/legacy_embedding_service/` is the retired standalone embedding service, kept only so historical benchmark runners can be reproduced. It is not a deployment target.
 
 ## 13. Design decisions and evidence
 
-These summaries come from benchmark runs in December 2026. The full reports are in the repository history (section 14); treat the numbers as measurements from those runs, not guarantees.
+These summaries come from benchmark runs in December 2026 whose reports are no longer in the tree (section 14). Treat the numbers as measurements from those runs, not guarantees.
 
 - **Embedding model.** `intfloat/e5-small-v2` replaced `intfloat/multilingual-e5-small` and beat `all-MiniLM-L6-v2`. On an English synthetic corpus it matched the multilingual model's hit@5 (89.7%) with the then-current reranker at about half the sampled memory (605 MiB against 1,128 MiB), and without a reranker it was far ahead (hit@5 87.2% against 53.8%). On the OpenStax Physics benchmark it reached Hit@10 of 91.2% against MiniLM's 84.3%. Curio is English-first; revisit the model if other languages come into scope.
 - **No reranker in the Python path.** On the textbook benchmark a cross-encoder raised E5's Hit@5 from 77.5% to 86.3%, at the cost of a second model. The unified backend ships without one, trading that ranking gain for memory and latency; the reranker remains only in the Next.js fallback.
@@ -576,27 +572,24 @@ These summaries come from benchmark runs in December 2026. The full reports are 
 
 ## 14. Benchmark archive
 
-`benchmark/` holds research artifacts only. It is excluded from both Docker build contexts, nothing in the application imports it, and it is not needed to build, test or run Curio. The only runtime touch is the optional `BENCHMARK_MODE` timing log.
+The benchmark archive (reports, datasets, runners, stored vectors and the retired standalone embedding service) and the sample PDFs that were kept in `test-material` were removed from the tree. None of it was used by the application. The last revision that still contained all of it is commit `cbd80fb`:
 
-| Directory | Contents |
-|---|---|
-| `benchmark/legacy_embedding_service/` | The retired standalone embedding service |
-| `benchmark/rag_matrix/` | RAG configuration and PyTorch-versus-ONNX comparisons: runners, a Compose file, synthetic data, raw results |
-| `benchmark/textbook_exact_v1/` | Exact-chunk retrieval benchmark on the OpenStax Physics corpus: corpus, labelled cases, stored vectors, chapter-structure study |
-| `benchmark/llm_teaching_eval/`, `benchmark/llm_reasoning_streaming/` | LLM quality and latency evaluations: prompts, scenarios, transcripts, scores |
-| `benchmark/multibook_chunking/`, `benchmark/mlx_batches/` | Chunking and MLX batch-size sweeps |
-| `benchmark/datasets/`, `benchmark/results/` | Evaluation inputs and recorded outputs |
-
-The narrative reports that accompanied these files were removed from the tree. To read one, use its last commit: `git show 49da014:architecture.md` for the former architecture, deployment and roadmap documents, and `git show 84ec1cb:benchmark/README.md` for the index of benchmark reports.
+```bash
+git show cbd80fb:benchmark/README.md                 # index of the benchmark reports
+git show cbd80fb:architecture.md                     # former architecture document
+git show cbd80fb:optimized-worker/DEPLOYMENT.md      # former deployment guide
+git show cbd80fb:roadmap.md                          # former product roadmap
+git checkout cbd80fb -- benchmark test-material      # restore the whole archive (about 94 MB)
+```
 
 ## 15. Licence and attribution
 
-`benchmark/textbook_exact_v1/corpus_chunks.jsonl` contains extracted text from *University Physics, Volume 1* by Samuel J. Ling, Jeff Sanny and Bill Moebs, published by OpenStax, Rice University (2016), under the Creative Commons Attribution 4.0 International license.
+Curio's own source has no licence file in the repository. Without one, other people have no permission to use, modify or redistribute it.
+
+Earlier revisions contained extracted text from *University Physics, Volume 1* by Samuel J. Ling, Jeff Sanny and Bill Moebs, published by OpenStax, Rice University (2016), under the Creative Commons Attribution 4.0 International license. It left the tree together with the benchmark archive. Anyone who restores that corpus from history must keep its attribution with it:
 
 - Source record: https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/432?mode=full
 - License: https://creativecommons.org/licenses/by/4.0/
-
-Retain this attribution and the CC BY 4.0 license when copying or redistributing the corpus.
 
 ## 16. Notes for contributors and coding agents
 

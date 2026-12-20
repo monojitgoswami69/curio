@@ -46,9 +46,6 @@ class Settings(BaseSettings):
     poll_interval_ms: int = Field(default=5000, alias="POLL_INTERVAL_MS")
     max_attempts: int = Field(default=3, alias="MAX_ATTEMPTS")
 
-    # Benchmark
-    benchmark_mode: bool = Field(default=False, alias="BENCHMARK_MODE")
-
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore", "hide_input_in_errors": True}
 
     @model_validator(mode="after")
