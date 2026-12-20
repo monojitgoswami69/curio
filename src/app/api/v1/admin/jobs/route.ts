@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     const res = await query(
       `SELECT j.id, j.document_id, j.status, j.attempts, j.max_attempts, j.error,
               j.locked_at, j.created_at, j.updated_at,
-              d.title, d.file_name, d.stream, d.semester, d.section, d.subject, d.status AS document_status
+              d.title, d.file_name, d.stream, d.semester, d.section, d.subject, d.processing_stage, d.processing_progress, d.status AS document_status
        FROM ingestion_jobs j
        JOIN documents d ON d.id = j.document_id
        WHERE ($1::text IS NULL OR j.status = $1::text)

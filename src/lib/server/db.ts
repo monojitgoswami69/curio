@@ -9,7 +9,7 @@
  * Standalone scripts in db-scripts/ use pg directly (fine for one-off runs).
  */
 
-import { Pool, PoolConfig } from 'pg';
+import { Pool, PoolClient, PoolConfig } from 'pg';
 import { neon } from '@neondatabase/serverless';
 
 let pool: Pool | null = null;
@@ -62,6 +62,22 @@ export function getDbPool(): Pool {
 }
 
 let _neonSql: ReturnType<typeof neon> | null = null;
+
+export async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await getDbPool().connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 function getNeonSql() {
   if (!_neonSql) {
     _neonSql = neon(process.env.DATABASE_URL || '');

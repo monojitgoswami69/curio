@@ -107,7 +107,7 @@ export default function AddTextPage() {
         mime_type: 'text/plain',
       });
 
-      showSuccess('Raw text successfully chunked, embedded, and added to pgvector knowledge base!');
+      showSuccess('Text queued for indexing.');
       router.push('/admin/knowledge-base');
     } catch (err: any) {
       showError(err.message || 'Failed to ingest text');
@@ -253,7 +253,7 @@ export default function AddTextPage() {
           className="w-full flex items-center justify-center gap-2 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold text-sm shadow-sm transition-all disabled:opacity-40 cursor-pointer"
         >
           <Sparkles className="w-4 h-4" />
-          <span>{submitting ? 'Chunking & Embedding...' : 'Ingest Raw Text into pgvector'}</span>
+          <span>{submitting ? 'Uploading…' : 'Ingest Raw Text into pgvector'}</span>
         </button>
       </form>
     </div>

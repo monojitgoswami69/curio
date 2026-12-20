@@ -14,7 +14,7 @@ class ApiSettings(BaseSettings):
     ai_provider_egress_enabled: bool = Field(default=False, alias="AI_PROVIDER_EGRESS_ENABLED")
     model_name: str = Field(default="intfloat/e5-small-v2", validation_alias=AliasChoices("EMBEDDING_MODEL", "LOCAL_EMBEDDING_MODEL"))
     model_dim: int = Field(default=384, alias="EMBEDDING_DIM")
-    inference_batch_size: int = Field(default=4, alias="EMBEDDING_BATCH_SIZE")
+    inference_batch_size: int = Field(default=4, alias="EMBEDDING_BATCH_SIZE", ge=1)
     cache_max_size: int = Field(default=64, alias="EMBEDDING_CACHE_MAX_SIZE")
     embedding_backend: str = Field(default="", alias="EMBEDDING_BACKEND")
 

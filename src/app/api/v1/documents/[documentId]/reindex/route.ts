@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, requireRole } from '@/lib/server/auth';
-import { query } from '@/lib/server/db';
+import { query, transaction } from '@/lib/server/db';
 import { canManageDocument } from '@/lib/server/analyticsScope';
 import { logAudit } from '@/lib/server/audit';
 
@@ -44,35 +44,18 @@ export async function POST(
       );
     }
 
-    if (doc.status === 'processing') {
-      return NextResponse.json(
-        { detail: 'Document is already being processed.' },
-        { status: 409 }
-      );
-    }
-
-    // Reset the existing job, or create one if this document never got one
-    // (e.g. legacy rows). attempts reset to 0 so it gets a fresh retry budget.
-    const jobRes = await query(
-      `UPDATE ingestion_jobs
-       SET status = 'pending', attempts = 0, error = NULL, locked_at = NULL, updated_at = NOW()
-       WHERE id = (
-         SELECT id FROM ingestion_jobs WHERE document_id = $1
-         ORDER BY created_at DESC LIMIT 1
-       )
-       RETURNING id;`,
-      [documentId]
-    );
-    if (jobRes.rowCount === 0) {
-      await query(`INSERT INTO ingestion_jobs (document_id, status) VALUES ($1, 'pending');`, [
-        documentId,
-      ]);
-    }
-
-    await query(
-      `UPDATE documents SET status = 'processing', processing_progress = 10, error_message = NULL WHERE id = $1;`,
-      [documentId]
-    );
+    const conflict = await transaction(async client => {
+      const locked = await client.query('SELECT stream FROM documents WHERE id=$1 FOR UPDATE', [documentId]);
+      if (!locked.rowCount) return NextResponse.json({ detail: 'Document not found' }, { status: 404 });
+      if (locked.rows[0].stream !== doc.stream) return NextResponse.json({ detail: 'Document scope changed' }, { status: 409 });
+      const active = await client.query("SELECT id FROM ingestion_jobs WHERE document_id=$1 AND status IN ('pending','running')", [documentId]);
+      if (active.rowCount) return NextResponse.json({ detail: 'Document is already being processed.' }, { status: 409 });
+      const job = await client.query(`UPDATE ingestion_jobs SET status='pending', attempts=0, error=NULL, locked_at=NULL, updated_at=now()
+        WHERE id=(SELECT id FROM ingestion_jobs WHERE document_id=$1 ORDER BY created_at DESC NULLS LAST,id DESC LIMIT 1)`, [documentId]);
+      if (!job.rowCount) await client.query('INSERT INTO ingestion_jobs (document_id) VALUES ($1)', [documentId]);
+      await client.query("UPDATE documents SET status='processing', processing_stage='queued', processing_progress=10, error_message=NULL WHERE id=$1", [documentId]);
+    });
+    if (conflict) return conflict;
 
     await logAudit({
       userId: user.uid,

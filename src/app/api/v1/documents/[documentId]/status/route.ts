@@ -16,7 +16,7 @@ export async function GET(
     const { documentId } = await params;
 
     const res = await query(
-      `SELECT id, title, file_name, mime_type, status, processing_progress, total_chunks, error_message, created_at
+      `SELECT id, title, file_name, mime_type, status, processing_progress, processing_stage, total_chunks, error_message, created_at, stream, semester, section
        FROM documents
        WHERE id = $1;`,
       [documentId]
@@ -62,6 +62,7 @@ export async function GET(
       mime_type: doc.mime_type,
       status: doc.status || 'ready',
       processing_progress: doc.processing_progress || 0,
+      processing_stage: doc.processing_stage,
       total_chunks: doc.total_chunks || 0,
       error_message: doc.error_message || null,
       created_at: doc.created_at,

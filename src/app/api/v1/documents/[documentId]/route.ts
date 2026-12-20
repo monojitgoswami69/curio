@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, requireRole } from '@/lib/server/auth';
-import { query } from '@/lib/server/db';
+import { query, transaction } from '@/lib/server/db';
 import { canManageDocument, validateUploadTarget } from '@/lib/server/analyticsScope';
 import { deleteStorageFile } from '@/lib/server/storage';
 import { logAudit } from '@/lib/server/audit';
@@ -38,13 +38,13 @@ export async function DELETE(
     const fileKey = doc.file_key;
     const provider = doc.storage_provider || 'r2';
 
-    // 1. Delete from Storage (Cloudflare R2 or local disk)
-    if (fileKey) {
-      await deleteStorageFile({ fileKey, provider });
-    }
-
-    // 2. Delete from NeonDB (cascade deletes document_chunks automatically)
-    await query('DELETE FROM documents WHERE id = $1;', [documentId]);
+    const deleted = await transaction(async client => {
+      const result = await client.query('DELETE FROM documents WHERE id=$1 AND stream IS NOT DISTINCT FROM $2 RETURNING id', [documentId, doc.stream]);
+      if (!result.rowCount) return false;
+      if (fileKey && !await deleteStorageFile({ fileKey, provider })) throw new Error('Source file deletion failed');
+      return true;
+    });
+    if (!deleted) return NextResponse.json({ detail: 'Document was removed or its scope changed.' }, { status: 409 });
 
     // 3. Log audit
     await logAudit({
@@ -169,11 +169,12 @@ export async function PATCH(
 
     // Update documents table
     const updateDocSql = `UPDATE documents SET ${updates.join(', ')} WHERE id = ${docIdParam} RETURNING *;`;
-    const docResult = await query(updateDocSql, values);
-
-    // Update document_chunks table to keep retrieval metadata strictly in sync
     const updateChunksSql = `UPDATE document_chunks SET ${chunkUpdates.join(', ')} WHERE document_id = ${docIdParam};`;
-    await query(updateChunksSql, values);
+    const docResult = await transaction(async client => {
+      const result = await client.query(updateDocSql, values);
+      await client.query(updateChunksSql, values);
+      return result;
+    });
 
     // Log audit
     await logAudit({

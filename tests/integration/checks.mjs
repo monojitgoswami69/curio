@@ -95,7 +95,7 @@ try {
   const created = await call('/assignments', { method: 'POST', cookie: facCookie, body: { title: 'Int Assignment', subject: 'AI', stream: 'cse', semester: '1', section: 'cse1', questions, due_at: '2020-01-01T00:00:00Z' } });
   check('assignment created', created.status === 201);
   const late = await call(`/assignments/${created.data.assignment_id}/submit`, { method: 'POST', cookie: studentCookie, body: { answers: { 1: 'A', 2: 'B' } } });
-  check('late submission rejected', late.status === 403 && /deadline/i.test(late.data.detail || ''), late.data.detail);
+  check('late submission rejected', late.status === 409 && late.data.detail === 'This assessment is closed.', late.data.detail);
   const reopened = await call(`/assignments/${created.data.assignment_id}`, { method: 'PATCH', cookie: facCookie, body: { due_at: null } });
   check('faculty reopened (cleared due date)', reopened.status === 200);
   const ontime = await call(`/assignments/${created.data.assignment_id}/submit`, { method: 'POST', cookie: studentCookie, body: { answers: { 1: 'A', 2: 'B' } } });

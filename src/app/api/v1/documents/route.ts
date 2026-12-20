@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
     const sql = `
       SELECT id as document_id, id, title, file_name, mime_type, file_size_bytes as file_size,
              storage_provider, file_key, preview_url, stream, semester, section, subject, module,
-             uploaded_by, uploader_email, total_chunks, status, processing_progress, error_message, created_at
+             uploaded_by, uploader_email, total_chunks, status, processing_progress, processing_stage, error_message, created_at
       FROM documents d
       WHERE 1=1${where}
       ORDER BY d.created_at DESC
@@ -123,6 +123,7 @@ export async function GET(req: NextRequest) {
         chunks_count: d.total_chunks,
         status: d.status || 'ready',
         processing_progress: d.processing_progress || 0,
+        processing_stage: d.processing_stage,
         error_message: d.error_message || null,
         created_at: d.created_at ? new Date(d.created_at).toISOString() : new Date().toISOString(),
         uploaded_by: d.uploader_email || d.uploaded_by,

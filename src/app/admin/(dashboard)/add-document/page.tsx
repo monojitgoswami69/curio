@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatBytes } from '@/lib/client/utils';
+import { MAX_UPLOAD_BYTES, UPLOAD_SIZE_ERROR } from '@/lib/uploadLimits.mjs';
 
 export default function AddDocumentPage() {
   const router = useRouter();
@@ -123,7 +124,11 @@ export default function AddDocumentPage() {
     let succeeded = 0;
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      setUploadProgress(`Processing ${i + 1}/${files.length}: ${file.name} (Extracting & OCR)...`);
+      if (file.size > MAX_UPLOAD_BYTES) {
+        showError(`${file.name}: ${UPLOAD_SIZE_ERROR}`);
+        continue;
+      }
+      setUploadProgress(`Uploading ${i + 1}/${files.length}: ${file.name}`);
 
       try {
         const formData = new FormData();
@@ -160,7 +165,7 @@ export default function AddDocumentPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Ingest Course Materials with OCR</h1>
         <p className="text-xs text-neutral-500 mt-1">
-          Upload PDF, DOCX, PPTX, or Image files. Text is extracted with Tesseract OCR fallback, uploaded to Cloudflare R2, embedded, and indexed into pgvector.
+          Upload course files and follow extraction, OCR, embedding, and indexing in the knowledge base.
         </p>
       </div>
 
@@ -285,7 +290,7 @@ export default function AddDocumentPage() {
             Drag and drop syllabus files here, or browse
           </h3>
           <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-            Supports PDF (with OCR for scanned pages), Word (DOCX), PPTX, and image formats up to 50MB.
+            Supports PDF (with OCR for scanned pages), Word (DOCX), PPTX, and image formats up to 512 MiB per file.
           </p>
         </div>
 
@@ -332,7 +337,7 @@ export default function AddDocumentPage() {
           className="w-full flex items-center justify-center gap-2 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold text-sm shadow-sm transition-all disabled:opacity-40 cursor-pointer"
         >
           <Sparkles className="w-4 h-4" />
-          <span>{uploading ? 'Processing with OCR & pgvector...' : 'Start Knowledge Base Ingestion'}</span>
+          <span>{uploading ? 'Uploading…' : 'Start Knowledge Base Ingestion'}</span>
         </button>
       </div>
     </div>

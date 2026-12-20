@@ -5,6 +5,7 @@ import json
 import unittest
 import uuid
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from starlette.requests import Request
@@ -103,6 +104,32 @@ class IngestionApiTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(ingestion.db, "query", query):
             allowed = await ingestion._can_access({"uid": "missing", "role": "student", "scope": "student"}, str(uuid.uuid4()))
         self.assertFalse(allowed)
+
+    async def test_multipart_without_length_cannot_exceed_total_body_budget(self):
+        body = (b'--curio\r\nContent-Disposition: form-data; name="file"; filename="a.txt"\r\n\r\n'
+                b'source text\r\n--curio--\r\n')
+        req = request(body=body, headers=[(b'content-type', b'multipart/form-data; boundary=curio')])
+        with patch.object(ingestion, 'MAX_MULTIPART_BYTES', len(body) - 1), \
+             patch.object(ingestion, '_store_file', new_callable=AsyncMock) as store:
+            response = await ingestion.ingest(req, {'role': 'admin'})
+        self.assertEqual(response.status_code, 413)
+        store.assert_not_awaited()
+
+    async def test_pdf_ocr_limit_and_timeout_do_not_publish_partial_text(self):
+        import pymupdf
+        from worker.pipeline import extract_pdf
+
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text((50, 50), 'This native-text page must not be published on its own.')
+            pdf.new_page()
+            pdf.new_page()
+            source = pdf.tobytes()
+        settings = SimpleNamespace(ocr_min_text_chars=20, ocr_max_pages=1)
+        with patch('worker.config.get_settings', return_value=settings):
+            with patch('worker.ocr.ocr_pil_image', return_value=''), self.assertRaisesRegex(ValueError, 'more than 1 pages'):
+                await extract_pdf(source)
+            with patch('worker.ocr.ocr_pil_image', side_effect=RuntimeError('process timeout')), self.assertRaisesRegex(ValueError, 'page 2: process timeout'):
+                await extract_pdf(source)
 
 
 def async_stub(value):

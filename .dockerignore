@@ -12,3 +12,7 @@ benchmark
 .env.local
 *.tsbuildinfo
 test-material
+/OpenStax University Physics Volume 1.pdf
+/OpenStax Calculus Volume 1.pdf
+/OpenStax Chemistry 2e.pdf
+/OpenStax Biology 2e.pdf

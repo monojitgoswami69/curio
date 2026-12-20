@@ -382,7 +382,11 @@ class MlxEmbedder:
             # reusable cache. Keep only local references needed to clear it.
             self._state = None
             del state
-            mx.metal.clear_cache()
+            mx.clear_cache()
+
+    def peak_memory_bytes(self) -> int:
+        """Process-lifetime MLX allocator high-water mark, separate from RSS."""
+        return self._state['mx'].get_peak_memory()
 
     def encode(self, texts: list[str], batch_size: int) -> np.ndarray:
         """Encode already-prefixed texts into normalized float32 vectors."""

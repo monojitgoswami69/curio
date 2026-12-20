@@ -16,20 +16,21 @@ export async function POST(req: NextRequest) {
     }
 
     const jobs = await query(
-      `UPDATE ingestion_jobs
-       SET status = 'pending', attempts = 0, error = NULL, locked_at = NULL, updated_at = NOW()
-       WHERE status IN ('failed')
-          OR (status = 'running' AND locked_at < NOW() - INTERVAL '30 minutes')
-       RETURNING id, document_id;`,
+      `WITH candidates AS (
+         SELECT d.id,j.id AS job_id FROM documents d
+         JOIN LATERAL (SELECT id,status,updated_at FROM ingestion_jobs WHERE document_id=d.id
+             ORDER BY created_at DESC NULLS LAST,id DESC LIMIT 1) j ON true
+         WHERE (j.status='failed' AND NOT EXISTS (SELECT 1 FROM ingestion_jobs a WHERE a.document_id=d.id AND a.status IN ('pending','running')))
+            OR (j.status='running' AND j.updated_at < now()-interval '30 minutes')
+         ORDER BY d.id FOR UPDATE OF d SKIP LOCKED
+       ), requeued AS (
+         UPDATE ingestion_jobs j SET status='pending', attempts=0, error=NULL, locked_at=NULL, updated_at=now()
+         FROM candidates c WHERE j.id=c.job_id AND (j.status='failed' OR
+             (j.status='running' AND j.updated_at < now()-interval '30 minutes')) RETURNING j.document_id
+       ) UPDATE documents d SET status='processing', processing_stage='queued', processing_progress=10, error_message=NULL
+         FROM requeued r WHERE d.id=r.document_id RETURNING d.id;`,
       []
     );
-
-    for (const job of jobs.rows as any[]) {
-      await query(
-        `UPDATE documents SET status = 'processing', processing_progress = 10, error_message = NULL WHERE id = $1;`,
-        [job.document_id]
-      );
-    }
 
     await logAudit({
       userId: user.uid,

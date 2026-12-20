@@ -3,6 +3,8 @@ Configuration — Pydantic Settings with environment variable validation.
 """
 from __future__ import annotations
 
+import logging
+
 from pydantic_settings import BaseSettings
 from pydantic import Field, model_validator
 from typing import Optional
@@ -47,10 +49,15 @@ class Settings(BaseSettings):
     # Benchmark
     benchmark_mode: bool = Field(default=False, alias="BENCHMARK_MODE")
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
+    model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore", "hide_input_in_errors": True}
 
     @model_validator(mode="after")
     def _validate_chunking(self) -> "Settings":
+        # Older installations configured character windows (often 800/100).
+        # Stock E5 has 512 positions, including [CLS], passage, :, and [SEP].
+        if self.embedding_model == 'intfloat/e5-small-v2' and self.chunk_size > 508:
+            logging.getLogger(__name__).warning('CHUNK_SIZE is in tokens; limiting the E5 content window to 508 to avoid truncation')
+            self.chunk_size = 508
         if self.chunk_size <= 0:
             raise ValueError("CHUNK_SIZE must be a positive token count")
         if self.chunk_overlap < 0:

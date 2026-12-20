@@ -208,6 +208,8 @@ Set-Location ..
 
 #### 2. Start the unified backend and web app
 
+For the native Mac demo against the existing **local Compose PostgreSQL** service, use the commands in [the local ingestion verification](benchmark/local-ingestion.md). `scripts/local-demo.sh` points both processes at that database and the same local storage directory, including when `.env.local` normally points elsewhere. The database needs the application schema through `0009_ingestion_progress`.
+
 Check that `.env.local` has `DATABASE_URL`, a non-placeholder `JWT_SECRET`, and `CURIO_API_KEY`. Use the same `JWT_SECRET` in the web and Python worker environments. `CURIO_API_KEY` is required by the Python worker and local embedding fallback; `/embed` and `/embed/batch` accept loopback requests only and also validate this key. Student and faculty API requests use JWT authentication. Set `SARVAM_API_KEY`, `DEEPSEEK_MODEL=deepseekv4.1-flash-1017`, `DEEPSEEK_REASONING_EFFORT=low`, and `AI_PROVIDER_EGRESS_ENABLED=true`. RAG chat, study-material generation, and concept extraction all use this DeepSeek model through Sarvam. Chat questions, relevant history, retrieved course excerpts, and material selected for generation or concept extraction are sent to Sarvam when egress is enabled. Set `CURIO_BACKEND_URL=http://127.0.0.1:8100` for the Next.js development server. The supervisor starts the API and ingestion consumer together; it selects MLX on Apple Silicon and PyTorch on Windows/Linux unless `EMBEDDING_BACKEND` overrides that choice.
 
 ```bash

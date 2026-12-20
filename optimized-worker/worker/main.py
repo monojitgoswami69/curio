@@ -11,8 +11,8 @@ import json
 import logging
 import os
 import signal
-import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Optional
 
@@ -23,12 +23,13 @@ load_dotenv(Path(__file__).parent.parent.parent / ".env.local")
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 from .config import get_settings
-from .db import query, execute, transaction, close_pool
+from .db import execute, close_pool
+from .jobs import ClaimLost, checkpoint, claim_next_job, owned_transaction, record_failure
 from .storage import download_file
 from .pipeline import extract_document
 from .chunking import MIN_TEXT_CHUNK_CHARS, chunk_extracted_document
 from .chapters import detect_chapters
-from .embeddings import embed_texts_via_service, format_vector, get_model_dim, wait_for_service
+from .embeddings import embed_texts_via_service, format_vector, wait_for_service
 from .concepts import extract_concepts
 
 logging.basicConfig(
@@ -71,76 +72,17 @@ async def cleanup_old_data() -> None:
         logger.warning("Retention pass failed (non-fatal): %s", e)
 
 
-async def fail_stale_exhausted_jobs() -> None:
-    """Mark stale running jobs that already exhausted their attempts as failed.
-
-    Without this, a job that crashes the worker itself (e.g. OOM mid-OCR) is
-    re-claimed every reclaim interval forever — attempts grow unbounded and
-    the queue churns on a poison job.
-    """
-    stale = await query(
-        """
-        UPDATE ingestion_jobs
-        SET status = 'failed', error = 'Job repeatedly crashed the worker and exhausted its attempts', updated_at = NOW()
-        WHERE status = 'running'
-          AND locked_at < NOW() - INTERVAL '15 minutes'
-          AND attempts >= max_attempts
-        RETURNING document_id;
-        """
-    )
-    for row in stale:
-        await execute(
-            "UPDATE documents SET status = 'failed', error_message = 'Ingestion failed repeatedly and was abandoned', processing_progress = 0 WHERE id = %s;",
-            (row["document_id"],),
-        )
-
-
-async def claim_next_job() -> Optional[dict]:
-    """Claim the next pending ingestion job using FOR UPDATE SKIP LOCKED.
-
-    Jobs stuck in 'running' (worker crashed mid-job) past the stale threshold
-    are reclaimed so the queue can never wedge permanently.
-    """
-    rows = await query(
-        """
-        UPDATE ingestion_jobs
-        SET status = 'running', attempts = attempts + 1, locked_at = NOW(), updated_at = NOW()
-        WHERE id IN (
-            SELECT id FROM ingestion_jobs
-            WHERE status = 'pending'
-               OR (status = 'running' AND locked_at < NOW() - INTERVAL '15 minutes')
-            ORDER BY created_at
-            LIMIT 1
-            FOR UPDATE SKIP LOCKED
-        )
-        RETURNING id, document_id, attempts, max_attempts;
-        """
-    )
-    return rows[0] if rows else None
-
-
-async def set_doc_progress(doc_id: str, progress: int) -> None:
-    await execute(
-        "UPDATE documents SET processing_progress = %s WHERE id = %s;",
-        (progress, doc_id),
-    )
-
-
-async def finish_job(job_id: str, status: str, error: str = "") -> None:
-    await execute(
-        "UPDATE ingestion_jobs SET status = %s, error = %s, updated_at = NOW() WHERE id = %s;",
-        (status, error or None, job_id),
-    )
-
-
-async def requeue_or_fail(job_id: str, attempts: int, max_attempts: int, error: str) -> None:
-    if attempts < max_attempts:
-        await execute(
-            "UPDATE ingestion_jobs SET status = 'pending', error = %s, locked_at = NULL, updated_at = NOW() WHERE id = %s;",
-            (error, job_id),
-        )
-    else:
-        await finish_job(job_id, "failed", error)
+async def heartbeat(job: dict) -> None:
+    while True:
+        await asyncio.sleep(30)
+        try:
+            count = await execute("""UPDATE ingestion_jobs SET updated_at=clock_timestamp()
+                WHERE id=%s AND status='running' AND locked_at=%s""", (job['id'], job['locked_at']))
+        except Exception as exc:
+            logger.warning('Could not renew ingestion heartbeat: %s', type(exc).__name__)
+            continue  # Subsequent writes still require the original claim.
+        if not count:
+            return  # The next checkpoint will cancel the in-flight work.
 
 
 async def log_audit(**kwargs) -> None:
@@ -172,23 +114,10 @@ async def process_job(job: dict) -> dict:
     logger.info("🔄 [Job %s] Processing document %s (attempt %d/%d)",
                 job_id[:8], doc_id[:8], attempts, max_attempts)
 
+    lease = asyncio.create_task(heartbeat(job))
     try:
         t_start = time.perf_counter()
-
-        # Fetch document metadata
-        docs = await query(
-            """SELECT title, file_name, mime_type, storage_provider, file_key,
-                      stream, semester, section, subject, module,
-                      uploaded_by, uploader_email
-               FROM documents WHERE id = %s;""",
-            (doc_id,),
-        )
-        if not docs:
-            await finish_job(job_id, "failed", "Document not found")
-            return timings
-
-        doc = docs[0]
-        await set_doc_progress(doc_id, 30)
+        doc = await checkpoint(job, 'downloading', 12)
 
         # 1. Download
         t_dl = time.perf_counter()
@@ -197,12 +126,32 @@ async def process_job(job: dict) -> dict:
 
         if not buffer:
             raise RuntimeError("Could not download source file from storage.")
+        timings['source_bytes'] = len(buffer)
 
         # 2. Extraction
+        await checkpoint(job, 'extracting', 15)
+        last_page_progress = None
+
+        async def report_page(index: int, total: int, ocr: bool) -> None:
+            nonlocal last_page_progress
+            update = ('ocr' if ocr else 'extracting', 15 + 15 * index // total)
+            if update != last_page_progress:
+                await checkpoint(job, *update)
+                last_page_progress = update
+
         t_ext = time.perf_counter()
-        extraction = await extract_document(doc["file_name"], buffer, doc.get("mime_type", ""))
+        extraction = await extract_document(doc["file_name"], buffer, doc.get("mime_type", ""), report_page)
+        del buffer
         timings["extraction_s"] = round(time.perf_counter() - t_ext, 4)
         timings.update({f"ext_{k}": v for k, v in extraction.timings.items()})
+        timings['pages'] = len(extraction.pages)
+        timings['pages_with_text'] = sum(bool(page.text.strip()) for page in extraction.pages)
+        timings['extracted_chars'] = len(extraction.full_text)
+        if not extraction.full_text.strip():
+            raise ValueError("No readable text content extracted from document.")
+
+        await checkpoint(job, 'chunking', 30)
+        t_chunk = time.perf_counter()
         chapters = detect_chapters(
             extraction.pages,
             extraction.outline,
@@ -210,15 +159,11 @@ async def process_job(job: dict) -> dict:
         )
         timings["chapter_count"] = len(chapters)
 
-        if not extraction.full_text.strip():
-            raise RuntimeError("No readable text content extracted from document.")
-
-        await set_doc_progress(doc_id, 60)
-
         # 3. Chunking
         settings = get_settings()
-        t_chunk = time.perf_counter()
-        chunks = chunk_extracted_document(
+        timings.update(chunk_size_tokens=settings.chunk_size, overlap_tokens=settings.chunk_overlap)
+        chunks = await asyncio.to_thread(
+            chunk_extracted_document,
             extraction=extraction,
             file_name=doc["file_name"],
             title=doc["title"],
@@ -238,31 +183,28 @@ async def process_job(job: dict) -> dict:
         if not chunks:
             text_length = len(extraction.full_text.strip())
             if 0 < text_length < MIN_TEXT_CHUNK_CHARS:
-                raise RuntimeError(
+                raise ValueError(
                     f"Text is too short to index. Add at least {MIN_TEXT_CHUNK_CHARS} characters of text and upload again."
                 )
-            raise RuntimeError("Failed to generate chunks.")
+            raise ValueError("Failed to generate chunks.")
 
         # 3b. Key-concept glossary (best-effort enhancement — never blocks
         # ingestion; requires AI_PROVIDER_EGRESS_ENABLED and SARVAM_API_KEY)
-        try:
-            concepts = await extract_concepts(extraction.full_text, doc["file_name"])
-            if concepts:
-                await execute("DELETE FROM document_concepts WHERE document_id = %s;", (doc_id,))
-                for c in concepts:
-                    await execute(
-                        "INSERT INTO document_concepts (document_id, term, definition, page) VALUES (%s, %s, %s, %s);",
-                        (doc_id, c["term"], c.get("definition"), c.get("page")),
-                    )
-        except Exception as ce:
-            logger.warning("Concept extraction skipped for %s: %s", doc_id[:8], ce)
+        await checkpoint(job, 'concepts', 35)
+        t_concepts = time.perf_counter()
+        concepts = await extract_concepts(extraction.full_text, doc['file_name'])
+        timings['concepts_s'] = round(time.perf_counter() - t_concepts, 4)
+        del extraction
 
-        await set_doc_progress(doc_id, 80)
+        await checkpoint(job, 'embedding', 40)
+
+        async def report_batch(done: int, total: int) -> None:
+            await checkpoint(job, 'embedding', 40 + 54 * done // total)
 
         # 4. Batch embeddings via the sibling unified API process (loopback HTTP)
         t_emb = time.perf_counter()
         texts = [c.raw_content for c in chunks]
-        embeddings = await embed_texts_via_service(texts, is_query=False)
+        embeddings = await embed_texts_via_service(texts, is_query=False, on_batch=report_batch)
         if len(embeddings) != len(texts):
             raise RuntimeError(
                 f"Embedding service returned {len(embeddings)} vectors for {len(texts)} chunks"
@@ -273,10 +215,10 @@ async def process_job(job: dict) -> dict:
         # 5. Replace chunks atomically: DELETE + all INSERTs + status flip in
         # one transaction, so a failed attempt can never leave partial chunks
         # searchable for a document that is (or becomes) 'failed'.
+        await checkpoint(job, 'persisting', 95)
         t_db = time.perf_counter()
-        dim = get_model_dim()
         batch_size = 100
-        async with transaction() as cur:
+        async with owned_transaction(job) as (cur, doc):
             await cur.execute(
                 "DELETE FROM document_chunks WHERE document_id = %s;", (doc_id,)
             )
@@ -297,30 +239,40 @@ async def process_job(job: dict) -> dict:
                 batch_chunks = chunks[i : i + batch_size]
                 batch_embs = embeddings[i : i + batch_size]
 
-                for chunk, emb in zip(batch_chunks, batch_embs):
-                    vec_str = format_vector(emb)
-                    clean_text = (chunk.raw_content or "").replace("\x00", "")
-                    await cur.execute(
-                        """INSERT INTO document_chunks (
-                            document_id, chapter_id, chunk_index, total_chunks, raw_content,
-                            page_start, page_end, paragraph_id, chunk_type, char_start, char_end,
-                            file_name, title, stream, semester, section, subject, module, embedding_local
-                        ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::vector(384));""",
-                        (
-                            doc_id, chapter_ids.get(chunk.chapter_index), chunk.chunk_index, chunk.total_chunks, clean_text,
-                            chunk.page_start, chunk.page_end, chunk.paragraph_id,
-                            chunk.chunk_type, chunk.char_start, chunk.char_end,
-                            chunk.file_name, chunk.title, chunk.stream, chunk.semester,
-                            chunk.section, chunk.subject, chunk.module, vec_str,
-                        ),
-                    )
+                await cur.executemany(
+                    """INSERT INTO document_chunks (
+                        document_id, chapter_id, chunk_index, total_chunks, raw_content,
+                        page_start, page_end, paragraph_id, chunk_type, char_start, char_end,
+                        file_name, title, stream, semester, section, subject, module, embedding_local
+                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::vector(384));""",
+                    [(
+                        doc_id, chapter_ids.get(chunk.chapter_index), chunk.chunk_index, chunk.total_chunks,
+                        chunk.raw_content.replace("\x00", ""), chunk.page_start, chunk.page_end,
+                        chunk.paragraph_id, chunk.chunk_type, chunk.char_start, chunk.char_end,
+                        doc['file_name'], doc['title'], doc['stream'], doc['semester'],
+                        doc['section'], doc['subject'], doc['module'], format_vector(emb),
+                    ) for chunk, emb in zip(batch_chunks, batch_embs)],
+                )
 
+            if concepts:
+                # A glossary is optional. Its replacement is all-or-nothing and
+                # must never escape the ownership check or roll back the index.
+                try:
+                    async with cur.connection.transaction():
+                        await cur.execute('DELETE FROM document_concepts WHERE document_id=%s', (doc_id,))
+                        await cur.executemany('INSERT INTO document_concepts (document_id,term,definition,page) VALUES (%s,%s,%s,%s)',
+                                              [(doc_id, c['term'], c.get('definition'), c.get('page')) for c in concepts])
+                except Exception as exc:
+                    logger.warning('Glossary write skipped: %s', type(exc).__name__)
             await cur.execute(
-                "UPDATE documents SET status = 'ready', processing_progress = 100, total_chunks = %s, error_message = NULL WHERE id = %s;",
+                "UPDATE documents SET status='ready', processing_stage='indexed', processing_progress=100, total_chunks=%s, error_message=NULL WHERE id=%s;",
                 (len(chunks), doc_id),
             )
+            await cur.execute("UPDATE ingestion_jobs SET status='done', error=NULL, updated_at=clock_timestamp(), locked_at=NULL WHERE id=%s", (job_id,))
 
         timings["db_write_s"] = round(time.perf_counter() - t_db, 4)
+        timings['status'] = 'done'
+        timings['total_s'] = round(time.perf_counter() - t_start, 4)  # through COMMIT
 
         # 6. Complete + notify scoped students
         try:
@@ -344,8 +296,6 @@ async def process_job(job: dict) -> dict:
         except Exception as ne:
             logger.warning("Document notification failed (non-fatal): %s", ne)
 
-        await finish_job(job_id, "done")
-
         await log_audit(
             user_id=doc.get("uploaded_by"),
             user_email=doc.get("uploader_email"),
@@ -355,27 +305,35 @@ async def process_job(job: dict) -> dict:
             details={"docId": doc_id, "title": doc["title"], "chunks": len(chunks), "timings": timings},
         )
 
-        timings["total_s"] = round(time.perf_counter() - t_start, 4)
         logger.info(
             "✅ [Job %s] Document \"%s\" indexed with %d chunks in %.2fs",
             job_id[:8], doc["title"], len(chunks), timings["total_s"],
         )
 
-    except Exception as e:
-        logger.error("❌ [Job %s] Failed: %s", job_id[:8], e)
+    except asyncio.CancelledError:
+        with suppress(ClaimLost):
+            await record_failure(job, 'Ingestion worker restarted during processing', retryable=True)
+        raise
+    except ClaimLost as exc:
+        timings['status'] = 'cancelled'
+        logger.info('[Job %s] Cancelled: %s', job_id[:8], exc)
+    except Exception as exc:
+        # PostgreSQL DETAIL can contain the entire input row (including text
+        # and vectors). Only publish its primary diagnostic.
+        diag = getattr(exc, 'diag', None)
+        reason = (diag.message_primary if diag else str(exc)) or type(exc).__name__
         try:
-            await execute(
-                "UPDATE documents SET status = 'failed', error_message = %s, processing_progress = 0 WHERE id = %s;",
-                (str(e), doc_id),
-            )
-        except Exception:
-            pass
-        await log_audit(
-            action="document.ingest.failed.optimized",
-            target_type="document",
-            details={"docId": doc_id, "jobId": job_id, "error": str(e)},
-        )
-        await requeue_or_fail(job_id, attempts, max_attempts, str(e))
+            timings['status'] = await record_failure(job, reason, retryable=not isinstance(exc, ValueError))
+            logger.error('[Job %s] %s: %s', job_id[:8], timings['status'], reason)
+            await log_audit(action='document.ingest.failed.optimized', target_type='document',
+                            details={'docId': doc_id, 'jobId': job_id, 'error': reason, 'status': timings['status']})
+        except ClaimLost as lost:
+            timings['status'] = 'cancelled'
+            logger.info('[Job %s] Cancelled: %s', job_id[:8], lost)
+    finally:
+        lease.cancel()
+        with suppress(asyncio.CancelledError):
+            await lease
 
     return timings
 
@@ -399,14 +357,13 @@ async def main_loop() -> None:
     while True:
         try:
             await cleanup_old_data()
-            await fail_stale_exhausted_jobs()
             job = await claim_next_job()
             if job:
                 timings = await process_job(job)
                 if settings.benchmark_mode:
                     results_dir = Path(__file__).parent.parent.parent / "benchmark" / "results"
                     results_dir.mkdir(parents=True, exist_ok=True)
-                    with open(results_dir / "latest-ingestion-timings.json", "a") as f:
+                    with open(results_dir / "ingestion-timings.jsonl", "a", encoding="utf-8") as f:
                         f.write(json.dumps(timings) + "\n")
             else:
                 await asyncio.sleep(poll_ms / 1000)
@@ -423,22 +380,17 @@ async def shutdown() -> None:
 
 
 def run() -> None:
-    loop = asyncio.new_event_loop()
+    async def serve():
+        task = asyncio.create_task(main_loop())
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sig, lambda *_: asyncio.get_running_loop().call_soon_threadsafe(task.cancel))
+        try:
+            with suppress(asyncio.CancelledError):
+                await task
+        finally:
+            await shutdown()
 
-    def handle_signal(sig, frame):
-        loop.create_task(shutdown())
-        loop.stop()
-
-    signal.signal(signal.SIGTERM, handle_signal)
-    signal.signal(signal.SIGINT, handle_signal)
-
-    try:
-        loop.run_until_complete(main_loop())
-    except KeyboardInterrupt:
-        pass
-    finally:
-        loop.run_until_complete(shutdown())
-        loop.close()
+    asyncio.run(serve())
 
 
 if __name__ == "__main__":

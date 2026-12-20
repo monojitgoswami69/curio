@@ -39,7 +39,7 @@ def run() -> int:
     api_module = "worker.api.mac.main" if backend == "mlx" else "worker.api.windows.main" if platform.system() == "Windows" else "worker.api.main"
     processes.append(subprocess.Popen([
         sys.executable, "-m", "uvicorn", f"{api_module}:app",
-        "--host", "0.0.0.0", "--port", port,
+        "--host", os.environ.get("CURIO_BIND_HOST", "0.0.0.0"), "--port", port,
     ]))
     processes.append(subprocess.Popen([sys.executable, "-m", "worker.main"]))
     try:

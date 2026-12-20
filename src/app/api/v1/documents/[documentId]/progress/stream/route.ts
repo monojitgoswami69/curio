@@ -43,16 +43,16 @@ export async function GET(
   }
 
   const encoder = new TextEncoder();
-  let timer: ReturnType<typeof setInterval> | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   let lifetime: ReturnType<typeof setTimeout> | null = null;
+  let closed = false;
 
   const stream = new ReadableStream({
     async start(controller) {
-      let closed = false;
       const close = () => {
         if (closed) return;
         closed = true;
-        if (timer) clearInterval(timer);
+        if (timer) clearTimeout(timer);
         if (lifetime) clearTimeout(lifetime);
         try {
           controller.close();
@@ -64,7 +64,7 @@ export async function GET(
         if (closed) return;
         try {
           const res = await query(
-            `SELECT d.status, d.processing_progress, d.total_chunks, d.error_message,
+            `SELECT d.status, d.processing_progress, d.processing_stage, d.total_chunks, d.error_message,
                     j.status AS job_status
              FROM documents d
              LEFT JOIN LATERAL (
@@ -74,8 +74,9 @@ export async function GET(
              WHERE d.id = $1;`,
             [documentId]
           );
+          if (closed) return;
           if (res.rowCount === 0) {
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ final: true, error: 'Document not found' })}\n\n`));
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ final: true, status: 'deleted', error: 'Document not found' })}\n\n`));
             close();
             return;
           }
@@ -83,21 +84,21 @@ export async function GET(
           const final = row.status === 'ready' || row.status === 'failed';
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ ...row, final })}\n\n`));
           if (final) close();
+          else timer = setTimeout(tick, TICK_MS);
         } catch (err: any) {
+          if (closed) return;
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: err.message })}\n\n`));
           close();
         }
       };
 
       controller.enqueue(encoder.encode(`data: ${JSON.stringify({ open: true })}\n\n`));
+      lifetime = setTimeout(close, MAX_LIFETIME_MS);
       await tick();
-      if (!closed) {
-        timer = setInterval(tick, TICK_MS);
-        lifetime = setTimeout(close, MAX_LIFETIME_MS);
-      }
     },
     cancel() {
-      if (timer) clearInterval(timer);
+      closed = true;
+      if (timer) clearTimeout(timer);
       if (lifetime) clearTimeout(lifetime);
     },
   });

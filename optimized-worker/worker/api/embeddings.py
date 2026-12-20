@@ -69,6 +69,7 @@ def model_info() -> dict[str, Any]:
         "backend": _backend,
         "batch_size": _inference_batch_size,
         "load_time_s": round(_load_time, 3),
+        **({"mlx_peak_memory_bytes": _model.peak_memory_bytes()} if hasattr(_model, 'peak_memory_bytes') else {}),
         "uptime_s": round(time.time() - _start_time, 1) if _start_time else 0,
     }
 

@@ -1,5 +1,6 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { JSON_BODY_BYTES } from './src/lib/uploadLimits.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -8,8 +9,8 @@ const __dirname = path.dirname(__filename);
 const nextConfig = {
   reactStrictMode: true,
   experimental: {
-    // Match Python's JSON upload limit, including base64 expansion and JSON overhead.
-    proxyClientMaxBodySize: 70_953_644,
+    // Match Python's 512 MiB upload limit, including base64 expansion and JSON overhead.
+    proxyClientMaxBodySize: JSON_BODY_BYTES,
     // Allow provider generation plus the configured fallback window to stream.
     proxyTimeout: 130_000,
   },

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/client/api';
 import { useToast } from '@/context/ToastContext';
 import { RefreshCw, RotateCcw, Loader2, AlertTriangle, CheckCircle2, Clock, XCircle } from 'lucide-react';
@@ -14,21 +14,25 @@ export default function JobsPage() {
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const requestId = useRef(0);
+  const load = useCallback(async (silent = false) => {
+    const current = ++requestId.current;
+    if (!silent) setLoading(true);
     try {
       const res = await api.adminJobs.list(statusTab);
-      setJobs(res.jobs || []);
+      if (current === requestId.current) setJobs(res.jobs || []);
     } catch (err: any) {
       showError(err.message || 'Failed to load jobs');
     } finally {
-      setLoading(false);
+      if (current === requestId.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusTab]);
 
   useEffect(() => {
     load();
+    const timer = setInterval(() => load(true), 5000);
+    return () => { requestId.current++; clearInterval(timer); };
   }, [load]);
 
   const retryFailed = async () => {
@@ -79,7 +83,7 @@ export default function JobsPage() {
             <span>Retry Failed</span>
           </button>
           <button
-            onClick={load}
+            onClick={() => load()}
             className="p-2.5 bg-white hover:bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 hover:text-neutral-900 transition-colors shadow-sm cursor-pointer"
             title="Refresh"
           >
@@ -146,7 +150,9 @@ export default function JobsPage() {
                         {j.status === 'pending' && <Clock className="w-3 h-3" />}
                         {j.status}
                       </span>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">doc: {j.document_status}</div>
+                       <div className="text-[10px] text-neutral-500 mt-0.5">
+                         {j.document_status}{j.status === 'running' && j.processing_stage ? ` · ${j.processing_stage} (${j.processing_progress}%)` : ''}
+                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-neutral-700 font-mono">
                       {j.attempts}/{j.max_attempts}
@@ -158,7 +164,7 @@ export default function JobsPage() {
                       {j.error ? (
                         <span className="inline-flex items-start gap-1 text-rose-600 max-w-[260px]" title={j.error}>
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                          <span className="truncate">{j.error}</span>
+                           <span className="break-words">{j.error}</span>
                         </span>
                       ) : (
                         <span className="text-neutral-300">—</span>

@@ -23,4 +23,11 @@ __pycache__/
 
 # Local application data
 .storage/
+/benchmark/results/ingestion-timings.jsonl
 .DS_Store
+
+# Local Curio demo / benchmark sources
+/OpenStax University Physics Volume 1.pdf
+/OpenStax Calculus Volume 1.pdf
+/OpenStax Chemistry 2e.pdf
+/OpenStax Biology 2e.pdf

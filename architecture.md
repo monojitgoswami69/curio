@@ -14,7 +14,8 @@ flowchart LR
   Next -->|auth, CRUD, analytics| DB
   API -->|create document + job| DB
   Consumer[Ingestion consumer in same deployment] -->|claim jobs| DB
-  Consumer -->|download / upload source| R2[Cloudflare R2]
+  API -->|store source| R2[Local storage or Cloudflare R2]
+  Consumer -->|read source| R2
   Consumer -->|local batch embedding HTTP| API
   Consumer -->|extract, OCR, chunk, persist vectors| DB
 ```
@@ -56,8 +57,9 @@ Next.js continues to serve the user interface and ordinary product operations: l
 
 1. Python validates user role, metadata scope, file size, extension, and file signature before enqueueing.
 2. It stores the original file in the selected provider and creates the document row plus ingestion job in one database transaction. A failed transaction triggers best-effort source cleanup.
-3. The consumer claims jobs with `FOR UPDATE SKIP LOCKED`, extracts supported formats, runs OCR where configured, chunks using `CHUNK_SIZE=320` and `CHUNK_OVERLAP=48`, and requests E5 vectors through the local API.
-4. It detects chapter ranges from PDF bookmarks first, then explicit chapter-opening headings in extracted page text (including OCR text when available). Chapter rows are written alongside chunks; each chunk stores its chapter relation before the document is marked ready. If no clear chapter boundaries are detected, chunks remain searchable without a chapter assignment. Failed jobs follow the existing retry policy.
+3. The consumer locks the parent document with `FOR UPDATE SKIP LOCKED`, claims its job, and releases the lock during extraction/OCR, chunking, optional glossary generation and embedding. The default chunk/overlap is 320/48 **tokens**. Requests to the sibling `/embed/batch` carry at most 32 texts; the independent inference batch size is reported by `/health`.
+4. Each checkpoint verifies the document and the original claim timestamp. A heartbeat keeps long-running attempts live. Deleting the document cascades to the job; a deleted or reclaimed attempt stops at its next checkpoint. Reindex and bulk retry serialize on the same parent. Migration `0009_ingestion_progress` limits a document to one active job and preserves superseded jobs as history.
+5. In a single transaction the owner replaces chapter ranges, chunks/vectors and any new glossary, sets the document to `ready`/100 and completes the job. Optional glossary writes use a savepoint. Readers see the previous index until commit. Stage and progress travel through Next's document list and Python's status/SSE routes to the admin table; polling reconciles visible pages after a disconnect. A terminal error includes the stage and reason.
 
 ### Chapter-scoped study
 

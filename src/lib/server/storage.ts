@@ -11,6 +11,7 @@ import {
   DeleteObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { randomUUID } from 'node:crypto';
 
 export type StorageProvider = 'r2' | 'local';
 
@@ -79,7 +80,7 @@ export async function uploadStorageFile({
   folder?: string;
 }): Promise<UploadResult> {
   const cleanName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const fileKey = `${folder}/${Date.now()}_${cleanName}`;
+  const fileKey = `${folder}/${randomUUID()}_${cleanName}`;
   const activeProvider = getActiveProvider();
 
   // 1. Explicit local storage provider (Docker volume / local disk)
@@ -99,7 +100,7 @@ export async function uploadStorageFile({
         size: buffer.length,
       };
     } catch (e: any) {
-      console.warn('Could not write local storage file:', e.message);
+      throw new Error('Could not write local storage file.', { cause: e });
     }
   }
 
@@ -249,9 +250,10 @@ export async function deleteStorageFile({
         await client.send(command);
         return true;
       } catch (err: any) {
-        console.error('R2 delete error:', err.message);
+        console.error('R2 source deletion failed');
       }
     }
+    return false;
   }
 
   // Local storage file deletion

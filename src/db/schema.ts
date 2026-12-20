@@ -13,6 +13,7 @@ import {
   index,
   unique,
   check,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
@@ -129,6 +130,7 @@ export const documents = pgTable('documents', {
   status: varchar('status', { length: 50 }).default('ready'),
   errorMessage: text('error_message'),
   processingProgress: integer('processing_progress').default(0),
+  processingStage: varchar('processing_stage', { length: 32 }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
 });
 
@@ -483,6 +485,8 @@ export const ingestionJobs = pgTable(
   },
   (table) => [
     index('idx_ingestion_jobs_status').on(table.status, table.createdAt),
+    uniqueIndex('idx_ingestion_jobs_active_document').on(table.documentId)
+      .where(sql`${table.status} IN ('pending', 'running')`),
   ]
 );
 

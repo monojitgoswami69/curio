@@ -62,7 +62,10 @@ async function request<T = any>(
   options: RequestInit = {},
   scope?: 'student' | 'admin'
 ): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
+  const [pathname, search] = endpoint.split('?');
+  const params = new URLSearchParams(search);
+  if (scope) params.set('scope', scope);
+  const url = `${API_BASE_URL}${pathname}${params.size ? `?${params}` : ''}`;
 
   const headers: Record<string, string> = {
     ...((options.headers as Record<string, string>) || {}),
@@ -153,7 +156,7 @@ export const api = {
 
   documents: {
     list: (
-      params: { stream?: string; semester?: string; subject?: string; page?: number; pageSize?: number } = {}
+      params: { stream?: string; semester?: string; subject?: string; page?: number; pageSize?: number; scope?: 'admin' | 'student' } = {}
     ): Promise<{ documents: DocumentInfo[]; total: number; page?: number; pageSize?: number; hasMore?: boolean }> => {
       const q = new URLSearchParams();
       if (params.stream) q.append('stream', params.stream);
@@ -161,7 +164,7 @@ export const api = {
       if (params.subject) q.append('subject', params.subject);
       if (params.page) q.append('page', String(params.page));
       if (params.pageSize) q.append('pageSize', String(params.pageSize));
-      return request(`/documents?${q.toString()}`, { method: 'GET' });
+      return request(`/documents?${q.toString()}`, { method: 'GET' }, params.scope);
     },
     ingest: (formData: FormData | object) => {
       const isForm = formData instanceof FormData;

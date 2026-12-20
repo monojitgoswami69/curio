@@ -5,9 +5,11 @@ from the sibling FastAPI process, which owns the sole model instance.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
+from collections.abc import Awaitable, Callable
 from typing import Optional
 
 import httpx
@@ -73,6 +75,7 @@ async def wait_for_service(max_wait_s: Optional[float] = None, poll_interval_s: 
 async def embed_texts_via_service(
     texts: list[str],
     is_query: bool = False,
+    on_batch: Optional[Callable[[int, int], Awaitable[None]]] = None,
 ) -> list[list[float]]:
     """
     Get batch embeddings from the sibling API via loopback HTTP.
@@ -88,20 +91,31 @@ async def embed_texts_via_service(
     async with httpx.AsyncClient(timeout=180.0) as client:
         for i in range(0, len(texts), BATCH_CHUNK):
             batch = texts[i : i + BATCH_CHUNK]
-            resp = await client.post(
-                f"{url}/embed/batch",
-                json={"texts": batch, "is_query": is_query},
-                headers={"X-Curio-API-Key": CURIO_API_KEY} if CURIO_API_KEY else None,
-            )
+            for attempt in range(3):
+                try:
+                    resp = await client.post(
+                        f"{url}/embed/batch",
+                        json={"texts": batch, "is_query": is_query},
+                        headers={"X-Curio-API-Key": CURIO_API_KEY} if CURIO_API_KEY else None,
+                    )
+                except httpx.TimeoutException as exc:
+                    raise RuntimeError(f'Embedding batch starting at chunk {i + 1} timed out (180s).') from exc
+                if resp.status_code != 503 or attempt == 2:
+                    break
+                await asyncio.sleep(2 ** (attempt + 1))
 
             if resp.status_code != 200:
                 raise RuntimeError(
-                    f"Embedding service returned {resp.status_code}: {resp.text}. "
-                    f"Is the unified API running at {url}?"
+                    f"Embedding service returned HTTP {resp.status_code} for chunks {i + 1}–{i + len(batch)}."
                 )
 
             data = resp.json()
-            all_embeddings.extend(data["embeddings"])
+            vectors = data["embeddings"]
+            if len(vectors) != len(batch):
+                raise RuntimeError(f"Embedding service returned {len(vectors)} vectors for {len(batch)} texts")
+            all_embeddings.extend(vectors)
+            if on_batch:
+                await on_batch(len(all_embeddings), len(texts))
 
     elapsed = time.perf_counter() - t0
     logger.info(

@@ -25,7 +25,7 @@ For a local full-stack run, copy the repository root `.env.example` to `.env.loc
 | `AI_PROVIDER_EGRESS_ENABLED` | Set `true` to allow DeepSeek chat, study-material generation, and concept-extraction requests. Chat sends questions, relevant history, and retrieved excerpts; generation and concept extraction send their source course text. |
 | `CHUNK_SIZE`, `CHUNK_OVERLAP`, `CHUNK_TOKENIZER` | Current defaults: 320 tokens, 48-token overlap, E5 small v2 tokenizer |
 | `TESSERACT_LANGS` | OCR language packs to use; default `eng+hin` |
-| `POLL_INTERVAL_MS`, `MAX_ATTEMPTS` | Optional ingestion queue polling interval and retry cap; defaults are `5000` ms and `3` attempts |
+| `POLL_INTERVAL_MS` | Queue polling interval (default `5000` ms). The retry budget is the job's `ingestion_jobs.max_attempts` column (database default `3`). |
 | `LOCAL_STORAGE_PATH` | Optional local source-file directory; use only when the web app and backend share that persistent storage |
 | `PORT` | Hosting-provided listening port; do not replace it with a fixed value in hosted deployments |
 
@@ -46,6 +46,12 @@ The service reports unhealthy until E5 has loaded and warmed. Initial model down
 `heroku.yml` builds the Dockerfile in `optimized-worker/`. The app must use Heroku's Container Stack for this manifest. Configure the environment listed above, including private `SARVAM_API_KEY`, then deploy the repository branch. The process listens on Heroku's injected `PORT`; it should not be replaced with a fixed port. The web process supervisor terminates the API and ingestion child together when Heroku stops the dyno.
 
 ## Local native backend
+
+For the verified Apple Silicon path using the existing local Compose database, see [book ingestion measurements and launch commands](../benchmark/local-ingestion.md). Update the local schema through `0009_ingestion_progress` before starting the new API/consumer. The root `.env.local` is loaded before the children are launched; explicit process environment overrides it.
+
+The local browser, Next.js rollback route, Python upload endpoint and consumer accept up to 512 MiB per file. Multipart is preferred for PDFs: JSON/base64 adds a third to the wire size and needs additional memory to decode. The proxy buffer is 716,876,460 bytes (largest base64 body plus 1 MiB framing); Python bounds multipart at 513 MiB including framing and checks file size separately. Local disk must have room for the multipart spool and stored source. R2 uses a single PUT. A hosted router, storage quota, or container memory limit can impose a lower practical ceiling. Uploads enqueue asynchronous work, so the proxy's 130 s inactivity limit is not a book-processing deadline.
+
+PDF pages with fewer than `OCR_MIN_TEXT_CHARS` (default 20) are rendered at up to 200 dpi, bounded to 16 megapixels. Tesseract has a 30 s timeout per invocation. If more than `OCR_MAX_PAGES` (default 50) pages need OCR, the job reports a failure instead of publishing a partially read book. Split larger scans or configure a deliberate page budget. Direct image uploads use the same pixel/time limits.
 
 Run from the repository root after installing one platform requirements file:
 

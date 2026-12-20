@@ -74,6 +74,10 @@ export interface FlashcardSummary {
 }
 
 export interface DocumentInfo {
+  status?: string;
+  processing_stage?: string | null;
+  processing_progress?: number;
+  error_message?: string | null;
   document_id: string;
   id: string;
   title: string;

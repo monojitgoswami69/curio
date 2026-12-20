@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, requireRole } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
 import { validateUploadTarget } from '@/lib/server/analyticsScope';
-import { uploadStorageFile } from '@/lib/server/storage';
+import { deleteStorageFile, uploadStorageFile } from '@/lib/server/storage';
+import { MAX_UPLOAD_BYTES, MULTIPART_BODY_BYTES, JSON_BODY_BYTES, UPLOAD_SIZE_ERROR } from '@/lib/uploadLimits.mjs';
 import { validateUploadContent } from '@/lib/server/fileValidation';
 import { logAudit } from '@/lib/server/audit';
 import { invalidateFilterCache } from '@/lib/server/filterCache';
@@ -40,9 +41,22 @@ export async function POST(req: NextRequest) {
     let rawContent = '';
 
     const contentType = req.headers.get('content-type') || '';
-
-    if (contentType.includes('multipart/form-data')) {
-      const formData = await req.formData();
+    const multipart = contentType.includes('multipart/form-data');
+    const limit = multipart ? MULTIPART_BODY_BYTES : JSON_BODY_BYTES;
+    if (Number(req.headers.get('content-length')) > limit) {
+      return NextResponse.json({ detail: UPLOAD_SIZE_ERROR }, { status: 413 });
+    }
+    let received = 0;
+    const bodyStream = req.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        received += chunk.byteLength;
+        if (received > limit) throw new Error(UPLOAD_SIZE_ERROR);
+        controller.enqueue(chunk);
+      },
+    }));
+    const bounded = new Response(bodyStream, { headers: { 'Content-Type': contentType } });
+    if (multipart) {
+      const formData = await bounded.formData();
       const file = formData.get('file') as File | null;
       fileName = (formData.get('source') as string) || (formData.get('file_name') as string) || file?.name || 'document.txt';
       title = (formData.get('title') as string) || fileName;
@@ -53,6 +67,7 @@ export async function POST(req: NextRequest) {
       module = (formData.get('module') as string) || 'General';
 
       if (file) {
+        if (file.size > MAX_UPLOAD_BYTES) return NextResponse.json({ detail: UPLOAD_SIZE_ERROR }, { status: 413 });
         mimeType = file.type || 'application/octet-stream';
         const bytes = await file.arrayBuffer();
         fileBuffer = Buffer.from(bytes);
@@ -60,7 +75,7 @@ export async function POST(req: NextRequest) {
         rawContent = (formData.get('content') as string) || '';
       }
     } else {
-      const body = await req.json();
+      const body = await bounded.json();
       fileName = body.source || body.file_name || 'text_input.txt';
       title = body.title || fileName;
       stream = body.stream || 'General';
@@ -101,9 +116,8 @@ export async function POST(req: NextRequest) {
     // By now fileBuffer is guaranteed (we returned 400 above if both were empty).
     const finalBuffer: Buffer = fileBuffer as Buffer;
 
-    const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
     if (finalBuffer.length > MAX_UPLOAD_BYTES) {
-      return NextResponse.json({ detail: 'File too large. Maximum upload size is 50MB.' }, { status: 413 });
+      return NextResponse.json({ detail: UPLOAD_SIZE_ERROR }, { status: 413 });
     }
     const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'pptx', 'md', 'markdown', 'txt', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tiff'];
     const uploadExt = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
@@ -135,12 +149,14 @@ export async function POST(req: NextRequest) {
 
     // 2. Insert document row (status = processing)
     const docRes = await query(
-      `INSERT INTO documents (
+      `WITH doc AS (INSERT INTO documents (
         title, file_name, mime_type, file_size_bytes, storage_provider, file_key,
         preview_url, stream, semester, section, subject,
-        module, uploaded_by, uploader_email, status, processing_progress, total_chunks
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'processing', 10, 0)
-      RETURNING id, title, file_name, status, processing_progress, preview_url;`,
+        module, uploaded_by, uploader_email, status, processing_progress, processing_stage, total_chunks
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'processing', 10, 'queued', 0)
+      RETURNING id, title, file_name, status, processing_progress, preview_url),
+      job AS (INSERT INTO ingestion_jobs (document_id) SELECT id FROM doc)
+      SELECT * FROM doc;`,
       [
         title,
         fileName,
@@ -157,15 +173,12 @@ export async function POST(req: NextRequest) {
         user.uid,
         user.email,
       ]
-    );
+    ).catch(async (err) => {
+      if (fileKey) await deleteStorageFile({ fileKey, provider: storageProvider });
+      throw err;
+    });
 
     const newDoc = docRes.rows[0];
-
-    // 3. Enqueue an ingestion job for the worker
-    await query(
-      `INSERT INTO ingestion_jobs (document_id, status) VALUES ($1, 'pending');`,
-      [newDoc.id]
-    );
 
     invalidateFilterCache();
 
@@ -185,6 +198,7 @@ export async function POST(req: NextRequest) {
         title: newDoc.title,
         status: 'processing',
         processing_progress: 10,
+        processing_stage: 'queued',
         message:
           'Document uploaded. Extraction, OCR & indexing will be processed by the ingestion worker shortly.',
         preview_url: newDoc.preview_url,
@@ -192,6 +206,9 @@ export async function POST(req: NextRequest) {
       { status: 202 }
     );
   } catch (err: any) {
+    if (err.message === UPLOAD_SIZE_ERROR || err.cause?.message === UPLOAD_SIZE_ERROR) {
+      return NextResponse.json({ detail: UPLOAD_SIZE_ERROR }, { status: 413 });
+    }
     console.error('Ingest Endpoint Error:', err);
     return NextResponse.json({ detail: err.message || 'Ingestion failed' }, { status: 500 });
   }

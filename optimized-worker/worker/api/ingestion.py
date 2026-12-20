@@ -22,17 +22,18 @@ from typing import Any, AsyncIterator
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
 
 from .. import db
 from ..config import get_settings
-from ..storage import local_storage_dir
+from ..storage import MAX_UPLOAD_BYTES, local_storage_dir
 from .auth import require_current_user
 from .scope import can_access_document, can_manage_document, validate_upload_target
 
 router = APIRouter(prefix="/api/v1")
 logger = logging.getLogger(__name__)
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_JSON_REQUEST_BYTES = ((MAX_UPLOAD_BYTES + 2) // 3) * 4 + 1024 * 1024
+MAX_MULTIPART_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024
 ALLOWED_EXTENSIONS = {
     "pdf", "docx", "pptx", "md", "markdown", "txt", "png", "jpg", "jpeg",
     "webp", "gif", "bmp", "tiff",
@@ -96,27 +97,27 @@ def _content_error(filename: str, data: bytes) -> str | None:
 
 
 async def _read_bounded(upload: UploadFile) -> bytes:
-    chunks: list[bytes] = []
+    if upload.size is not None and upload.size > MAX_UPLOAD_BYTES:
+        raise OverflowError
+    return await upload.read(MAX_UPLOAD_BYTES + 1)
+
+
+async def _bounded_body(request: Request, limit: int) -> AsyncIterator[bytes]:
     size = 0
+    stream = request.stream()
     while True:
-        part = await upload.read(1024 * 1024)
-        if not part:
-            break
+        try:
+            part = await asyncio.wait_for(anext(stream), timeout=120)
+        except StopAsyncIteration:
+            return
         size += len(part)
-        if size > MAX_UPLOAD_BYTES:
-            raise ValueError("File too large. Maximum upload size is 50MB.")
-        chunks.append(part)
-    return b"".join(chunks)
+        if size > limit:
+            raise OverflowError
+        yield part
 
 
 async def _read_json_body(request: Request) -> Any:
-    chunks: list[bytes] = []
-    size = 0
-    async for part in request.stream():
-        size += len(part)
-        if size > MAX_JSON_REQUEST_BYTES:
-            raise OverflowError
-        chunks.append(part)
+    chunks = [part async for part in _bounded_body(request, MAX_JSON_REQUEST_BYTES)]
     try:
         return json.loads(b"".join(chunks))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -216,13 +217,12 @@ async def _read_upload(request: Request) -> tuple[str, str, str, str, str, str, 
     content_length = request.headers.get("content-length")
     if content_length:
         try:
-            max_request = MAX_JSON_REQUEST_BYTES
-            if int(content_length) > max_request:
-                raise OverflowError
-        except ValueError:
-            pass
-        except OverflowError:
-            raise ValueError("File too large. Maximum upload size is 50MB.")
+            length = int(content_length)
+        except ValueError as exc:
+            raise ValueError('Invalid Content-Length') from exc
+        max_request = MAX_MULTIPART_BYTES if 'multipart/form-data' in content_type else MAX_JSON_REQUEST_BYTES
+        if length > max_request:
+            raise OverflowError
     file_name = ""
     title = ""
     stream = semester = section = subject = module = "General"
@@ -230,7 +230,12 @@ async def _read_upload(request: Request) -> tuple[str, str, str, str, str, str, 
     data = b""
     raw_content = ""
     if "multipart/form-data" in content_type:
-        form = await request.form(max_files=1, max_fields=32, max_part_size=MAX_UPLOAD_BYTES)
+        parser = MultiPartParser(request.headers, _bounded_body(request, MAX_MULTIPART_BYTES),
+                                 max_files=1, max_fields=32, max_part_size=MAX_UPLOAD_BYTES)
+        try:
+            form = await parser.parse()
+        except MultiPartException as exc:
+            raise ValueError(exc.message) from exc
         upload = form.get("file")
         file_name = str(form.get("source") or form.get("file_name") or getattr(upload, "filename", None) or "document.txt")
         title = str(form.get("title") or file_name)
@@ -239,11 +244,14 @@ async def _read_upload(request: Request) -> tuple[str, str, str, str, str, str, 
         section = str(form.get("section") or "General")
         subject = str(form.get("subject") or "General")
         module = str(form.get("module") or "General")
-        if isinstance(upload, UploadFile):
-            mime_type = upload.content_type or "application/octet-stream"
-            data = await _read_bounded(upload)
-        else:
-            raw_content = str(form.get("content") or "")
+        try:
+            if isinstance(upload, UploadFile):
+                mime_type = upload.content_type or "application/octet-stream"
+                data = await _read_bounded(upload)
+            else:
+                raw_content = str(form.get("content") or "")
+        finally:
+            await form.close()
     else:
         body = await _read_json_body(request)
         if not isinstance(body, dict):
@@ -258,8 +266,10 @@ async def _read_upload(request: Request) -> tuple[str, str, str, str, str, str, 
         mime_type = str(body.get("mime_type") or "text/plain")
         encoded = body.get("file_data_base64")
         if encoded:
-            if not isinstance(encoded, str) or len(encoded) > ((MAX_UPLOAD_BYTES + 2) // 3) * 4 + 8:
-                raise ValueError("File too large. Maximum upload size is 50MB.")
+            if not isinstance(encoded, str):
+                raise ValueError('Invalid base64 file data')
+            if len(encoded) > ((MAX_UPLOAD_BYTES + 2) // 3) * 4:
+                raise OverflowError
             try:
                 data = base64.b64decode(encoded, validate=True)
             except (binascii.Error, ValueError):
@@ -285,10 +295,11 @@ async def ingest(request: Request, user: dict = Depends(require_current_user)):
     try:
         file_name, title, stream, semester, section, subject, module, data, mime_type = await _read_upload(request)
     except OverflowError:
-        return _err("File too large. Maximum upload size is 50MB.", 413)
+        return _err('File too large. Maximum upload size is 512 MiB.', 413)
+    except TimeoutError:
+        return _err('Upload timed out waiting for file data.', 408)
     except ValueError as exc:
-        message = str(exc)
-        return _err(message, 400 if message in ("File or content text is required", "Invalid base64 file data", "Invalid request body") else 413 if "too large" in message.lower() else 400)
+        return _err(str(exc), 400)
     if user.get("scope") == "dashboard":
         allowed, detail = await _validate_upload_target(user, {"stream": stream, "semester": semester, "section": section, "subject": subject})
         if not allowed:
@@ -301,14 +312,14 @@ async def ingest(request: Request, user: dict = Depends(require_current_user)):
         async with db.transaction() as cur:
             await cur.execute("""INSERT INTO documents
               (title,file_name,mime_type,file_size_bytes,storage_provider,file_key,preview_url,
-               stream,semester,section,subject,module,uploaded_by,uploader_email,status,processing_progress,total_chunks)
-              VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'processing',10,0)
+               stream,semester,section,subject,module,uploaded_by,uploader_email,status,processing_progress,processing_stage,total_chunks)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'processing',10,'queued',0)
               RETURNING id,title,file_name,status,processing_progress,preview_url""",
               (title,file_name,mime_type,len(data),provider,file_key,preview_url,stream,semester,section,subject,module,user.get("uid"),user.get("email")))
             document = await cur.fetchone()
             await cur.execute("INSERT INTO ingestion_jobs (document_id,status) VALUES (%s,'pending')", (document["id"],))
         await _audit(user, "document.ingest.enqueued", "document", {"docId": str(document["id"]), "title": title, "stream": stream, "semester": semester, "section": section, "subject": subject})
-        return JSONResponse({"document_id": str(document["id"]), "title": document["title"], "status": "processing", "processing_progress": 10,
+        return JSONResponse({"document_id": str(document["id"]), "title": document["title"], "status": "processing", "processing_progress": 10, "processing_stage": "queued",
                              "message": "Document uploaded. Extraction, OCR & indexing will be processed by the ingestion worker shortly.",
                              "preview_url": document.get("preview_url")}, status_code=202)
     except Exception as exc:
@@ -330,7 +341,7 @@ async def list_jobs(request: Request, user: dict = Depends(require_current_user)
     if status_filter == "all":
         status_filter = None
     rows = await db.query("""SELECT j.id,j.document_id,j.status,j.attempts,j.max_attempts,j.error,j.locked_at,j.created_at,j.updated_at,
-       d.title,d.file_name,d.stream,d.semester,d.section,d.subject,d.status AS document_status
+       d.title,d.file_name,d.stream,d.semester,d.section,d.subject,d.processing_stage,d.processing_progress,d.status AS document_status
        FROM ingestion_jobs j JOIN documents d ON d.id=j.document_id
        WHERE (%s::text IS NULL OR j.status=%s::text) ORDER BY j.updated_at DESC LIMIT 200""", (status_filter,status_filter))
     jobs = [{k: _json_value(v) for k, v in row.items()} for row in rows]
@@ -342,11 +353,19 @@ async def retry_failed(user: dict = Depends(require_current_user)):
     if not _role_allowed(user, {"hod"}):
         return _err("Access denied", 403)
     async with db.transaction() as cur:
-        await cur.execute("""UPDATE ingestion_jobs SET status='pending',attempts=0,error=NULL,locked_at=NULL,updated_at=NOW()
-          WHERE status='failed' OR (status='running' AND locked_at<NOW()-INTERVAL '30 minutes') RETURNING id,document_id""")
+        await cur.execute("""WITH candidates AS (
+            SELECT d.id, j.id AS job_id FROM documents d
+            JOIN LATERAL (SELECT id,status,updated_at FROM ingestion_jobs WHERE document_id=d.id
+                ORDER BY created_at DESC NULLS LAST,id DESC LIMIT 1) j ON true
+            WHERE (j.status='failed' AND NOT EXISTS (SELECT 1 FROM ingestion_jobs a WHERE a.document_id=d.id AND a.status IN ('pending','running')))
+               OR (j.status='running' AND j.updated_at < now()-interval '30 minutes')
+            ORDER BY d.id FOR UPDATE OF d SKIP LOCKED)
+            UPDATE ingestion_jobs j SET status='pending',attempts=0,error=NULL,locked_at=NULL,updated_at=now()
+            FROM candidates c WHERE j.id=c.job_id AND (j.status='failed' OR
+                (j.status='running' AND j.updated_at < now()-interval '30 minutes')) RETURNING j.id,j.document_id""")
         jobs = await cur.fetchall()
         if jobs:
-            await cur.execute("UPDATE documents SET status='processing',processing_progress=10,error_message=NULL WHERE id=ANY(%s::uuid[])", ([j["document_id"] for j in jobs],))
+            await cur.execute("UPDATE documents SET status='processing',processing_stage='queued',processing_progress=10,error_message=NULL WHERE id=ANY(%s::uuid[])", ([j["document_id"] for j in jobs],))
     await _audit(user, "jobs.retry_failed", "ingestion_job", {"requeued": len(jobs)})
     return {"requeued": len(jobs), "message": f"Requeued {len(jobs)} ingestion job(s)."}
 
@@ -363,14 +382,21 @@ async def reindex(document_id: str, user: dict = Depends(require_current_user)):
     doc = rows[0]
     if not await _can_manage(user, doc):
         return _err("You can only re-index documents you uploaded or manage.", 403)
-    if doc.get("status") == "processing":
-        return _err("Document is already being processed.", 409)
     async with db.transaction() as cur:
+        await cur.execute('SELECT stream FROM documents WHERE id=%s FOR UPDATE', (document_id,))
+        locked = await cur.fetchone()
+        if not locked:
+            return _err('Document not found', 404)
+        if locked['stream'] != doc['stream']:
+            return _err('Document scope changed. Refresh and try again.', 409)
+        await cur.execute("SELECT id FROM ingestion_jobs WHERE document_id=%s AND status IN ('pending','running')", (document_id,))
+        if await cur.fetchone():
+            return _err('Document is already being processed.', 409)
         await cur.execute("""UPDATE ingestion_jobs SET status='pending',attempts=0,error=NULL,locked_at=NULL,updated_at=NOW()
-          WHERE id=(SELECT id FROM ingestion_jobs WHERE document_id=%s ORDER BY created_at DESC LIMIT 1) RETURNING id""", (document_id,))
+          WHERE id=(SELECT id FROM ingestion_jobs WHERE document_id=%s ORDER BY created_at DESC NULLS LAST,id DESC LIMIT 1) RETURNING id""", (document_id,))
         if not await cur.fetchone():
             await cur.execute("INSERT INTO ingestion_jobs(document_id,status) VALUES(%s,'pending')", (document_id,))
-        await cur.execute("UPDATE documents SET status='processing',processing_progress=10,error_message=NULL WHERE id=%s", (document_id,))
+        await cur.execute("UPDATE documents SET status='processing',processing_stage='queued',processing_progress=10,error_message=NULL WHERE id=%s", (document_id,))
     await _audit(user, "document.reindex", "document", {"document_id": document_id, "title": doc["title"], "previous_status": doc.get("status")})
     return {"message": f'Re-indexing queued for "{doc["title"]}". The worker will pick it up shortly.', "document_id": document_id, "status": "processing"}
 
@@ -420,6 +446,7 @@ async def document_status(document_id: str, user: dict = Depends(require_current
         return _err("Access denied for this material.", 403)
     return {"document_id": str(doc["id"]), "title": doc.get("title"), "file_name": doc.get("file_name"), "mime_type": doc.get("mime_type"),
             "status": doc.get("status") or "ready", "processing_progress": doc.get("processing_progress") or 0,
+            "processing_stage": doc.get("processing_stage"),
             "total_chunks": doc.get("total_chunks") or 0, "error_message": doc.get("error_message"), "created_at": _json_value(doc.get("created_at"))}
 
 
@@ -439,11 +466,11 @@ async def document_progress(request: Request, document_id: str, user: dict = Dep
             if await request.is_disconnected():
                 return
             try:
-                rows = await db.query("""SELECT d.status,d.processing_progress,d.total_chunks,d.error_message,j.status AS job_status
-                    FROM documents d LEFT JOIN LATERAL (SELECT status FROM ingestion_jobs WHERE document_id=d.id ORDER BY created_at DESC LIMIT 1) j ON TRUE
+                rows = await db.query("""SELECT d.status,d.processing_stage,d.processing_progress,d.total_chunks,d.error_message,j.status AS job_status
+                    FROM documents d LEFT JOIN LATERAL (SELECT status FROM ingestion_jobs WHERE document_id=d.id ORDER BY created_at DESC NULLS LAST,id DESC LIMIT 1) j ON TRUE
                     WHERE d.id=%s""", (document_id,))
                 if not rows:
-                    yield "data: " + json.dumps({"final": True, "error": "Document not found"}) + "\n\n"
+                    yield "data: " + json.dumps({"final": True, "status": "deleted", "error": "Document not found"}) + "\n\n"
                     return
                 item = dict(rows[0])
                 final = item.get("status") in ("ready", "failed")
@@ -546,11 +573,18 @@ async def delete_document(document_id: str, user: dict = Depends(require_current
     if not await _can_manage(user, doc):
         return _err("You can only delete documents you uploaded or manage.", 403)
     try:
-        await _delete_stored_file(doc.get("file_key"), doc.get("storage_provider") or "r2")
+        async with db.transaction() as cur:
+            # Same parent-first lock as a worker checkpoint/commit. A failed
+            # storage deletion rolls back the cascade and can be retried.
+            await cur.execute('DELETE FROM documents WHERE id=%s AND stream IS NOT DISTINCT FROM %s RETURNING file_key,storage_provider',
+                              (document_id, doc.get('stream')))
+            deleted = await cur.fetchone()
+            if not deleted:
+                return _err('Document was removed or its scope changed. Refresh and try again.', 409)
+            await _delete_stored_file(deleted['file_key'], deleted['storage_provider'] or 'r2')
     except Exception as exc:
         logger.exception("Document source deletion failed")
         return _err(str(exc), 502)
-    await db.execute("DELETE FROM documents WHERE id=%s", (document_id,))
     await _audit(user, "document.delete", "document", {"document_id": document_id, "title": doc.get("title"), "file_name": doc.get("file_name"), "provider": doc.get("storage_provider") or "r2"})
     return {"message": f'Document "{doc.get("title")}" deleted successfully', "document_id": document_id}
 
