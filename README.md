@@ -562,7 +562,7 @@ Rate limits below are those of the Python backend; the Next.js fallback handlers
 
 ## 13. Design decisions and evidence
 
-These summaries come from benchmark runs in December 2026 whose reports are no longer in the tree (section 14). Treat the numbers as measurements from those runs, not guarantees.
+These summaries come from benchmark runs in December 2026 whose reports are no longer in the repository (section 14). Treat the numbers as measurements from those runs, not guarantees.
 
 - **Embedding model.** `intfloat/e5-small-v2` replaced `intfloat/multilingual-e5-small` and beat `all-MiniLM-L6-v2`. On an English synthetic corpus it matched the multilingual model's hit@5 (89.7%) with the then-current reranker at about half the sampled memory (605 MiB against 1,128 MiB), and without a reranker it was far ahead (hit@5 87.2% against 53.8%). On the OpenStax Physics benchmark it reached Hit@10 of 91.2% against MiniLM's 84.3%. Curio is English-first; revisit the model if other languages come into scope.
 - **No reranker in the Python path.** On the textbook benchmark a cross-encoder raised E5's Hit@5 from 77.5% to 86.3%, at the cost of a second model. The unified backend ships without one, trading that ranking gain for memory and latency; the reranker remains only in the Next.js fallback.
@@ -574,21 +574,15 @@ These summaries come from benchmark runs in December 2026 whose reports are no l
 
 ## 14. Benchmark archive
 
-The benchmark archive (reports, datasets, runners, stored vectors and the retired standalone embedding service) and the sample PDFs that were kept in `test-material` were removed from the tree. None of it was used by the application. The last revision that still contained all of it is commit `cbd80fb`:
+The repository once carried a `benchmark` archive (reports, datasets, runners, stored vectors and the retired standalone embedding service) and folders of sample PDFs. None of it was used by the application. It has been removed from the tree and, by a history rewrite, from the git history as well, so it cannot be restored from this repository. The conclusions drawn from that work are summarised in section 13.
 
-```bash
-git show cbd80fb:benchmark/README.md                 # index of the benchmark reports
-git show cbd80fb:architecture.md                     # former architecture document
-git show cbd80fb:optimized-worker/DEPLOYMENT.md      # former deployment guide
-git show cbd80fb:roadmap.md                          # former product roadmap
-git checkout cbd80fb -- benchmark test-material      # restore the whole archive (about 94 MB)
-```
+The same rewrite removed `test-assets` and `tsconfig.tsbuildinfo`, a sample document and a build artifact that had been committed by mistake. Apart from those paths the history is unchanged, commit for commit, but every commit ID is new and the commits made before the rewrite are no longer signed.
 
 ## 15. Licence and attribution
 
 Curio's own source has no licence file in the repository. Without one, other people have no permission to use, modify or redistribute it.
 
-Earlier revisions contained extracted text from *University Physics, Volume 1* by Samuel J. Ling, Jeff Sanny and Bill Moebs, published by OpenStax, Rice University (2016), under the Creative Commons Attribution 4.0 International license. It left the tree together with the benchmark archive. Anyone who restores that corpus from history must keep its attribution with it:
+Earlier revisions contained extracted text from *University Physics, Volume 1* by Samuel J. Ling, Jeff Sanny and Bill Moebs, published by OpenStax, Rice University (2016), under the Creative Commons Attribution 4.0 International license. It was removed together with the benchmark archive, from the tree and from the git history. Anyone who restores that corpus from history must keep its attribution with it:
 
 - Source record: https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/432?mode=full
 - License: https://creativecommons.org/licenses/by/4.0/
@@ -601,4 +595,5 @@ Earlier revisions contained extracted text from *University Physics, Volume 1* b
 - Schema changes: edit `src/db/schema.ts`, run `npm run db:generate`, then `npm run db:migrate` against your database. The Compose `db-init` service uses `drizzle-kit push --force` instead of migrations.
 - To prepare a fresh local database without starting the other services, run `docker compose up -d postgres` and then `docker compose run --rm db-init` (schema sync plus seed).
 - Changing the embedding model or dimension means re-indexing every document.
+- The history was rewritten on 20 December 2026 to drop the benchmark archive (section 14). A clone made before that date holds the old commit IDs: re-clone it rather than merging from it.
 - Commit subjects use `feat:`, `fix:`, `refactor:`, `test:`, `docs:` and `chore:` prefixes.
